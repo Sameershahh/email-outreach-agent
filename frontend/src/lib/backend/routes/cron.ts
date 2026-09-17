@@ -3,14 +3,15 @@ import { jwtVerify } from "jose";
 import { requireAuth } from "../middleware/auth";
 import { handleDbError } from "./_helpers";
 
-const JWT_SECRET = new TextEncoder().encode(
-  (() => {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) throw new Error("JWT_SECRET environment variable is required.");
-    if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters long.");
-    return secret;
-  })()
-);
+let _jwtSecret: Uint8Array | null = null;
+function getJwtSecret(): Uint8Array {
+  if (_jwtSecret) return _jwtSecret;
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET environment variable is required.");
+  if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters long.");
+  _jwtSecret = new TextEncoder().encode(secret);
+  return _jwtSecret;
+}
 const CRON_SECRET = process.env.CRON_SECRET;
 
 const router = Router();
@@ -36,7 +37,7 @@ router.post("/process", async (req: Request, res: Response) => {
       : null;
     if (token) {
       try {
-        await jwtVerify(token, JWT_SECRET);
+        await jwtVerify(token, getJwtSecret());
         authorized = true;
       } catch { /* not valid */ }
     }

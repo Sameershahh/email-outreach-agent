@@ -2,19 +2,15 @@ import { Router, Request, Response } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import { checkRateLimit } from "../security/rate-limit";
 
-const JWT_SECRET = new TextEncoder().encode(
-  (() => {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      console.error("[FATAL] JWT_SECRET environment variable is not set.");
-      throw new Error("JWT_SECRET environment variable is required.");
-    }
-    if (secret.length < 32) {
-      throw new Error("JWT_SECRET must be at least 32 characters long.");
-    }
-    return secret;
-  })()
-);
+let _jwtSecret: Uint8Array | null = null;
+function getJwtSecret(): Uint8Array {
+  if (_jwtSecret) return _jwtSecret;
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET environment variable is required.");
+  if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters long.");
+  _jwtSecret = new TextEncoder().encode(secret);
+  return _jwtSecret;
+}
 const DEFAULT_USER_ID = "00000000-0000-0000-0000-000000000000";
 const DASHBOARD_USERNAME = process.env.DASHBOARD_USERNAME || "admin";
 const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD;
@@ -66,7 +62,7 @@ router.post("/login", async (req: Request, res: Response) => {
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt()
       .setExpirationTime("24h")
-      .sign(JWT_SECRET);
+      .sign(getJwtSecret());
 
     res.cookie("session-token", token, {
       httpOnly: true,
@@ -106,7 +102,7 @@ router.get("/session", async (req: Request, res: Response) => {
   }
 
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     res.json({
       authenticated: true,
       user: { id: payload.sub, username: "admin", role: "admin" },

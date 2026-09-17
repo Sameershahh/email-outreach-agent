@@ -1,19 +1,15 @@
 import { Request, Response, NextFunction } from "express";
 import { jwtVerify } from "jose";
 
-const JWT_SECRET = new TextEncoder().encode(
-  (() => {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      console.error("[FATAL] JWT_SECRET environment variable is not set. Authentication will fail.");
-      throw new Error("JWT_SECRET environment variable is required. Set it in your .env file.");
-    }
-    if (secret.length < 32) {
-      throw new Error("JWT_SECRET must be at least 32 characters long.");
-    }
-    return secret;
-  })()
-);
+let _jwtSecret: Uint8Array | null = null;
+function getJwtSecret(): Uint8Array {
+  if (_jwtSecret) return _jwtSecret;
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET environment variable is required.");
+  if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters long.");
+  _jwtSecret = new TextEncoder().encode(secret);
+  return _jwtSecret;
+}
 
 function extractToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
@@ -33,7 +29,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const { payload } = await jwtVerify(token, getJwtSecret());
     (req as any).userId = payload.sub;
     next();
   } catch {
@@ -46,7 +42,7 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
 
   if (token) {
     try {
-      const { payload } = await jwtVerify(token, JWT_SECRET);
+      const { payload } = await jwtVerify(token, getJwtSecret());
       (req as any).userId = payload.sub;
     } catch {
       // not valid, proceed without user
