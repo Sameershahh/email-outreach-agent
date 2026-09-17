@@ -1,60 +1,27 @@
 /**
  * Catch-all API route that handles all backend requests.
- * Converts Next.js serverless calls into Express-compatible requests.
+ * Loads each route lazily — only the requested route module is imported.
  */
 import { NextRequest, NextResponse } from "next/server";
 
-async function loadRoutes() {
-  const authRoutes = await import("@/lib/backend/routes/auth");
-  const gmailRoutes = await import("@/lib/backend/routes/gmail");
-  const campaignRoutes = await import("@/lib/backend/routes/campaigns");
-  const templateRoutes = await import("@/lib/backend/routes/templates");
-  const assetRoutes = await import("@/lib/backend/routes/assets");
-  const leadRoutes = await import("@/lib/backend/routes/leads");
-  const leadImportRoutes = await import("@/lib/backend/routes/leads-import");
-  const aiRoutes = await import("@/lib/backend/routes/ai");
-  const analyticsRoutes = await import("@/lib/backend/routes/analytics");
-  const approvalRoutes = await import("@/lib/backend/routes/approvals");
-  const followupRoutes = await import("@/lib/backend/routes/followups");
-  const cronRoutes = await import("@/lib/backend/routes/cron");
-  const emailRoutes = await import("@/lib/backend/routes/emails");
+type RouteLoader = () => Promise<{ default: any }>;
 
-  return {
-    auth: authRoutes.default,
-    gmail: gmailRoutes.default,
-    campaigns: campaignRoutes.default,
-    templates: templateRoutes.default,
-    assets: assetRoutes.default,
-    leads: leadRoutes.default,
-    leadsImport: leadImportRoutes.default,
-    ai: aiRoutes.default,
-    analytics: analyticsRoutes.default,
-    approvals: approvalRoutes.default,
-    followups: followupRoutes.default,
-    cron: cronRoutes.default,
-    emails: emailRoutes.default,
-  };
-}
-
-const ROUTE_MAP: Record<string, string> = {
-  "/auth": "auth",
-  "/gmail": "gmail",
-  "/campaigns": "campaigns",
-  "/templates": "templates",
-  "/assets": "assets",
-  "/leads/import": "leadsImport",
-  "/leads": "leads",
-  "/ai": "ai",
-  "/analytics": "analytics",
-  "/approvals": "approvals",
-  "/followups": "followups",
-  "/cron": "cron",
-  "/emails": "emails",
+const LAZY_ROUTES: Record<string, RouteLoader> = {
+  "/auth":      () => import("@/lib/backend/routes/auth"),
+  "/gmail":     () => import("@/lib/backend/routes/gmail"),
+  "/campaigns":  () => import("@/lib/backend/routes/campaigns"),
+  "/templates":  () => import("@/lib/backend/routes/templates"),
+  "/assets":     () => import("@/lib/backend/routes/assets"),
+  "/leads/import": () => import("@/lib/backend/routes/leads-import"),
+  "/leads":      () => import("@/lib/backend/routes/leads"),
+  "/ai":         () => import("@/lib/backend/routes/ai"),
+  "/analytics":  () => import("@/lib/backend/routes/analytics"),
+  "/approvals":  () => import("@/lib/backend/routes/approvals"),
+  "/followups":  () => import("@/lib/backend/routes/followups"),
+  "/cron":       () => import("@/lib/backend/routes/cron"),
+  "/emails":     () => import("@/lib/backend/routes/emails"),
 };
 
-/**
- * Convert a Web File to a multer-compatible object
- */
 async function fileToMulter(file: File): Promise<any> {
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
@@ -74,23 +41,34 @@ async function fileToMulter(file: File): Promise<any> {
 
 async function handler(req: NextRequest, { params }: { params: { path: string[] } }) {
   try {
-    const routes = await loadRoutes();
     const pathSegments = params.path || [];
     const apiPath = "/" + pathSegments.join("/");
 
-    let matchedRouter: any = null;
     let matchedPrefix = "";
+    let loader: RouteLoader | null = null;
 
-    for (const [prefix, routerName] of Object.entries(ROUTE_MAP)) {
+    // Find the matching route (longest prefix wins)
+    for (const [prefix, routeLoader] of Object.entries(LAZY_ROUTES)) {
       if (apiPath === prefix || apiPath.startsWith(prefix + "/")) {
-        matchedRouter = routes[routerName as keyof typeof routes];
-        matchedPrefix = prefix;
-        break;
+        if (prefix.length > matchedPrefix.length) {
+          matchedPrefix = prefix;
+          loader = routeLoader;
+        }
       }
     }
 
-    if (!matchedRouter) {
+    if (!loader) {
       return NextResponse.json({ error: `API route not found: ${apiPath}` }, { status: 404 });
+    }
+
+    // Lazily import ONLY the needed route module
+    let matchedRouter: any;
+    try {
+      const mod = await loader();
+      matchedRouter = mod.default;
+    } catch (importErr: any) {
+      console.error(`[API] Failed to load route module for ${matchedPrefix}:`, importErr.message);
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 });
     }
 
     // Parse request body
@@ -112,10 +90,8 @@ async function handler(req: NextRequest, { params }: { params: { path: string[] 
             }
           });
 
-          // Convert files to multer-compatible format
           for (const [key, file] of fileEntries) {
             parsed[key] = await fileToMulter(file);
-            // Also set req.file for single-file upload routes
             if (key === "file") {
               parsed._multerFile = parsed[key];
             }
@@ -170,7 +146,6 @@ async function handler(req: NextRequest, { params }: { params: { path: string[] 
       get(header: string) { return headers[header.toLowerCase()]; },
     };
 
-    // Set req.file for multer-compatible routes (assets upload, leads import)
     if (body?._multerFile) {
       mockReq.file = body._multerFile;
       delete body._multerFile;
@@ -246,7 +221,6 @@ async function handler(req: NextRequest, { params }: { params: { path: string[] 
     // Handle redirect
     if (statusCode === 302 && responseHeaders["location"]) {
       const res = NextResponse.redirect(new URL(responseHeaders["location"], req.url), 302);
-      // Add Set-Cookie headers individually
       for (const sc of setCookies) {
         res.headers.append("set-cookie", sc);
       }
