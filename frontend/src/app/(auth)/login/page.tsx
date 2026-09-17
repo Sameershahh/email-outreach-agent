@@ -25,7 +25,15 @@ function LoginForm() {
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await res.json();
+      const text = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        console.error("[Login] Response not JSON:", text.substring(0, 200));
+        setError("Server returned an invalid response. Please try again.");
+        return;
+      }
 
       if (data.success && data.token) {
         const token = data.token || data.access_token;
@@ -39,7 +47,8 @@ function LoginForm() {
       } else {
         setError(data.message || "Invalid credentials");
       }
-    } catch {
+    } catch (err: any) {
+      console.error("[Login] Fetch error:", err?.message || err);
       setError("Connection error. Please try again.");
     } finally {
       setLoading(false);

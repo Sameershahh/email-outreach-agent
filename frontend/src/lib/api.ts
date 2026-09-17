@@ -1,9 +1,11 @@
 /**
  * API fetch wrapper.
- * - If NEXT_PUBLIC_BACKEND_URL is set (local dev with separate backend), use it.
- * - Otherwise (Vercel), use relative URLs — API routes are on the same origin.
+ * In production (Vercel), always uses relative URLs (same origin).
+ * In local dev, uses NEXT_PUBLIC_BACKEND_URL if set.
  */
-export const apiBase = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+export const apiBase = typeof window !== "undefined" && window.location.hostname !== "localhost"
+  ? ""  // Production: always same origin
+  : (process.env.NEXT_PUBLIC_BACKEND_URL || "");
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
