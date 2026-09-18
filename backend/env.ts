@@ -90,13 +90,13 @@ export function getSupabaseEnv() {
 export function getGoogleEnv() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI || "";
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
 
   return {
     clientId: clientId || "",
     clientSecret: clientSecret || "",
-    redirectUri,
-    isConfigured: Boolean(clientId && clientSecret),
+    redirectUri: redirectUri || "",
+    isConfigured: Boolean(clientId && clientSecret && redirectUri),
   };
 }
 
@@ -109,9 +109,13 @@ export function getGeminiEnv() {
 }
 
 export function getEncryptionKey(): string {
-  const key = process.env.ENCRYPTION_KEY || process.env.JWT_SECRET;
+  const key = process.env.ENCRYPTION_KEY;
   if (!key) {
-    throw new Error("Missing required environment variable: ENCRYPTION_KEY (or JWT_SECRET as fallback)");
+    console.error("[FATAL] ENCRYPTION_KEY environment variable is not set. OAuth tokens and API keys cannot be encrypted securely.");
+    throw new Error("ENCRYPTION_KEY environment variable is required. Set a strong 32+ character random string in your .env file.");
+  }
+  if (key.length < 32) {
+    throw new Error("ENCRYPTION_KEY must be at least 32 characters long for AES-256 security.");
   }
   return key;
 }

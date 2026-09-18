@@ -56,11 +56,7 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
     const { getAssets } = await import("../db");
     const userId = (req as any).userId;
     const emailAccountId = req.query.email_account_id as string | undefined;
-    if (!emailAccountId) {
-      res.json({ success: true, assets: [] });
-      return;
-    }
-    const assets = await getAssets(userId, emailAccountId);
+    const assets = await getAssets(userId, emailAccountId || undefined);
     res.json({ success: true, assets });
   } catch (error) {
     handleDbError(error, res, "Get assets");

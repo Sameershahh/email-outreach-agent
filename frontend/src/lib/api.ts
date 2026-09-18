@@ -1,11 +1,10 @@
 /**
  * API fetch wrapper.
- * In production (Vercel), always uses relative URLs (same origin).
- * In local dev, uses NEXT_PUBLIC_BACKEND_URL if set.
+ * Always proxies to the separate backend service via NEXT_PUBLIC_API_URL.
+ * In local dev: http://localhost:4000
+ * In production: https://<backend-vercel-domain>
  */
-export const apiBase = typeof window !== "undefined" && window.location.hostname !== "localhost"
-  ? ""  // Production: always same origin
-  : (process.env.NEXT_PUBLIC_BACKEND_URL || "");
+export const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;

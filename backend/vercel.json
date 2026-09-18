@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/index.ts",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/cron/process",
+      "dest": "/api/index.ts",
+      "headers": {
+        "x-vercel-cron-auth": "1"
+      }
+    },
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/index.ts"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/process",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

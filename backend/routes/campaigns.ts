@@ -675,149 +675,92 @@ router.post("/:id/process", requireAuth, async (req: Request, res: Response) => 
     }
 
     // =========================================================================
-    // STEP 2: Apply target_keywords + target_roles filtering across title, role, company, industry
-    //         Case-insensitive substring matching on: role, job_title, company, email
-    //         Slash-separated keywords (e.g. "AI/ML Engineer") are expanded into individual tokens
+    // STEP 2: Apply target_roles + target_job_types filtering
+    //         Uses the SAME logic as /start endpoint for consistency
     // =========================================================================
-    const campaignTargetKeywords = campaign.target_keywords;
-    let keywordSource: string[] = [];
-    if (Array.isArray(campaignTargetKeywords)) {
-      keywordSource = campaignTargetKeywords;
-    } else if (typeof campaignTargetKeywords === "string" && (campaignTargetKeywords as string).trim().length > 0) {
-      const trimmed = (campaignTargetKeywords as string).trim();
-      if (trimmed === "{}" || trimmed === "[]") {
-        keywordSource = [];
-      } else if (trimmed.startsWith("[")) {
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (Array.isArray(parsed)) keywordSource = parsed;
-        } catch { keywordSource = []; }
-      } else {
-        keywordSource = trimmed.split(",");
+    let roles: string[] = [];
+    if (campaign.target_roles) {
+      if (typeof campaign.target_roles === "string") {
+        try { roles = JSON.parse(campaign.target_roles as string); } catch { roles = [campaign.target_roles as string]; }
+      } else if (Array.isArray(campaign.target_roles)) {
+        roles = campaign.target_roles.flat();
       }
     }
-    const rawKeywords: string[] = [
-      ...(Array.isArray(campaign.target_roles) ? campaign.target_roles.flat() : []),
-      ...keywordSource,
-    ].filter((k): k is string => typeof k === "string" && k.trim().length > 0);
+    roles = roles.filter((r): r is string => typeof r === "string" && r.trim().length > 0);
+    roles = roles.flatMap((r) => r.split(",").map((s) => s.trim()).filter(Boolean));
 
-    // Expand slash-separated keywords: "AI/ML Engineer" → ["ai engineer", "ml engineer", "ai", "ml"]
-    const SLASH_SYNONYMS: Record<string, string[]> = {
-      "ml": ["machine learning"],
-      "ai": ["artificial intelligence"],
-      "cv": ["computer vision"],
-      "nlp": ["natural language processing"],
-      "dl": ["deep learning"],
-      "ds": ["data science"],
-      "da": ["data analysis", "data analytics"],
-      "sr": ["site reliability"],
-      "sre": ["site reliability engineer"],
-      "fe": ["frontend"],
-      "be": ["backend"],
-      "fs": ["full stack", "full-stack"],
-      "devops": ["development operations"],
-      "qa": ["quality assurance"],
-    };
-
-    const keywords: string[] = [];
-    for (const raw of rawKeywords) {
-      const trimmed = raw.trim().toLowerCase();
-      if (!trimmed) continue;
-
-      if (trimmed.includes("/")) {
-        // Split "AI/ML Engineer" → ["ai", "ml engineer"]
-        const parts = trimmed.split("/").map(p => p.trim()).filter(Boolean);
-        for (const part of parts) {
-          // Add the part as-is (e.g. "ai" or "ml engineer")
-          if (!keywords.includes(part)) keywords.push(part);
-          // Expand known synonyms (e.g. "ml" → "machine learning")
-          const baseTerm = part.split(" ")[0]; // first word of the part
-          const synonyms = SLASH_SYNONYMS[baseTerm];
-          if (synonyms) {
-            for (const syn of synonyms) {
-              // If part is multi-word like "ml engineer", prepend to syn: "machine learning engineer"
-              const prefix = part.slice(baseTerm.length).trim();
-              const expanded = prefix ? `${syn} ${prefix}` : syn;
-              if (!keywords.includes(expanded)) keywords.push(expanded);
-            }
-          }
-        }
-      } else {
-        if (!keywords.includes(trimmed)) keywords.push(trimmed);
+    let jobTypes: string[] = [];
+    if (campaign.target_job_types) {
+      if (typeof campaign.target_job_types === "string") {
+        try { jobTypes = JSON.parse(campaign.target_job_types as string); } catch { jobTypes = [campaign.target_job_types as string]; }
+      } else if (Array.isArray(campaign.target_job_types)) {
+        jobTypes = campaign.target_job_types.flat();
       }
     }
+    jobTypes = jobTypes.filter((jt): jt is string => typeof jt === "string" && jt.trim().length > 0);
+    jobTypes = jobTypes.flatMap((jt) => jt.split(",").map((s) => s.trim()).filter(Boolean));
 
-    console.log(`[KEYWORDS] Expanded keywords: [${keywords.join(", ")}]`);
-
-    // Normalize keywords for fuzzy matching (replace hyphens with spaces)
-    const normalizedKeywords = keywords.map((kw) => kw.replace(/[-_]/g, " ").replace(/\s+/g, " ").trim());
-    console.log(`[KEYWORDS] Normalized keywords: [${normalizedKeywords.join(", ")}]`);
+    const hasTargeting = roles.length > 0 || jobTypes.length > 0;
+    const normalize = (s: string) => (s || "").toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
 
     const matchingLeadIds: string[] = [];
 
-    if (keywords.length > 0) {
-      // Fetch full lead records for keyword matching — NO limit, all uncontacted leads
+    if (hasTargeting) {
+      // Fetch full lead records for role matching
       const { data: leadRows } = await sb
         .from("leads")
-        .select("id, email, role, company, source, domain, job_title, position, metadata, engagement_type")
+        .select("id, email, role, job_title, position, company, source")
         .in("id", uncontactedLeadIds);
 
-      console.log(`[FILTER AUDIT] Total DB Leads Checked: ${(leadRows || []).length} | Keywords: [${normalizedKeywords.join(", ")}]`);
+      console.log(`[FILTER] Checking ${(leadRows || []).length} leads against roles: [${roles.join(", ")}] jobTypes: [${jobTypes.join(", ")}]`);
 
       for (const lead of leadRows || []) {
-        // Normalize for fuzzy matching: replace hyphens with spaces, collapse multiple spaces
-        const norm = (s: string) => (s || "").toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
-        const leadRole = norm(lead.role);
-        const leadJobTitle = norm((lead as any).job_title);
-        const leadPosition = norm((lead as any).position);
-        const leadCompany = norm(lead.company);
-        const leadEmail = norm(lead.email);
-        const leadIndustry = norm(lead.source || (lead as any).domain);
-        const leadMetadataIndustry = norm(((lead.metadata as Record<string, unknown>)?.industry as string) || "");
+        const leadRole = normalize(lead.role || "");
+        const leadJobTitle = normalize((lead as any).job_title || "");
+        const leadPosition = normalize((lead as any).position || "");
 
-        const matchedKeywords: string[] = [];
-        for (const kw of normalizedKeywords) {
-          if (kw.length === 0) continue;
-          if (
-            leadRole.includes(kw) ||
-            leadJobTitle.includes(kw) ||
-            leadPosition.includes(kw) ||
-            leadCompany.includes(kw) ||
-            leadEmail.includes(kw) ||
-            leadIndustry.includes(kw) ||
-            leadMetadataIndustry.includes(kw)
-          ) {
-            matchedKeywords.push(kw);
-          }
-        }
+        // Match by role: lead must match ANY of the target roles (full string match)
+        const matchesRole = roles.length === 0 || roles.some((r) => {
+          const target = normalize(r);
+          return leadRole.includes(target) || leadJobTitle.includes(target) || leadPosition.includes(target);
+        });
 
-        if (matchedKeywords.length > 0) {
+        // Match by job type: lead must match ANY of the target job types
+        const matchesJobType = jobTypes.length === 0 || jobTypes.some((jt) => {
+          const target = normalize(jt);
+          const leadSource = normalize(lead.source || "");
+          return leadRole.includes(target) || leadSource.includes(target);
+        });
+
+        if (matchesRole && matchesJobType) {
           matchingLeadIds.push(lead.id);
-          console.log(`[FILTER MATCH] Lead ${lead.email} (${(lead as any).job_title || lead.role || ""}) - matched: ${matchedKeywords.join(", ")}`);
+          console.log(`[FILTER MATCH] Lead ${lead.email} (${(lead as any).job_title || lead.role || ""})`);
         } else {
-          console.log(`[SKIPPED: KEYWORD MISMATCH] Lead ${lead.email} (${(lead as any).job_title || lead.role || ""})`);
+          console.log(`[SKIPPED: ROLE MISMATCH] Lead ${lead.email} (${(lead as any).job_title || lead.role || ""})`);
         }
       }
     } else {
-      // No keywords set — all uncontacted leads match
+      // No targeting set — all uncontacted leads match
       matchingLeadIds.push(...uncontactedLeadIds);
     }
 
-    console.log(`[FILTER AUDIT] Total Matched: ${matchingLeadIds.length} | Total DB Leads Checked: ${finalLeadsForAccount.length}`);
+    console.log(`[FILTER AUDIT] Total Matched: ${matchingLeadIds.length} | Total Uncontacted: ${uncontactedLeadIds.length}`);
 
     // =========================================================================
     // STEP 3: Cap to processableLeads — NEVER fallback to non-matching leads
     // =========================================================================
     const processableLeadIds = matchingLeadIds.slice(0, remainingBudget);
-    console.log(`[FILTER RESULT] Total leads matching [${normalizedKeywords.join(", ")}]: ${matchingLeadIds.length}. Budget cap: ${remainingBudget}. Processing: ${processableLeadIds.length}`);
+    const roleCriteria = roles.length > 0 ? ` roles [${roles.join(", ")}]` : "";
+    const jobTypeCriteria = jobTypes.length > 0 ? ` jobTypes [${jobTypes.join(", ")}]` : "";
+    console.log(`[FILTER RESULT] Matched: ${matchingLeadIds.length}${roleCriteria}${jobTypeCriteria}. Budget: ${remainingBudget}. Processing: ${processableLeadIds.length}`);
 
     if (processableLeadIds.length === 0) {
-      const criteria = normalizedKeywords.length > 0 ? ` matching keywords [${normalizedKeywords.join(", ")}]` : "";
+      const criteria = `${roleCriteria}${jobTypeCriteria}`.trim();
       const sbAdmin = (await import("../db/supabase-admin")).getSupabaseAdmin();
       await sbAdmin.from("campaigns").update({ status: "completed", updated_at: new Date().toISOString() }).eq("id", campaignId);
       res.status(400).json({
         success: false,
-        error: `0 leads${criteria} available for processing. ${matchingLeadIds.length} matched but exceeded budget.`,
+        error: `0 leads${criteria ? ` matching ${criteria}` : ""} available for processing. ${matchingLeadIds.length} matched but exceeded budget.`,
         matchedCount: matchingLeadIds.length,
         budgetCap: remainingBudget,
       });
@@ -825,40 +768,18 @@ router.post("/:id/process", requireAuth, async (req: Request, res: Response) => 
     }
 
     // =========================================================================
-    // STEP 4: Build queue items from the matched leads (link to existing queue entries)
+    // STEP 4: Build queue items from the matched leads (ONLY use existing queue entries)
     // =========================================================================
     const processableSet = new Set(processableLeadIds);
-    const queueLeadMap = new Map<string, any>();
+    const itemsToProcess: { queueItem: any; leadId: string }[] = [];
+    
     for (const item of dueItems) {
-      if (processableSet.has(item.lead_id) && !queueLeadMap.has(item.lead_id)) {
-        queueLeadMap.set(item.lead_id, item);
+      if (processableSet.has(item.lead_id)) {
+        itemsToProcess.push({ queueItem: item, leadId: item.lead_id });
       }
     }
 
-    // For leads without existing queue entries, create temporary queue items
-    const itemsToProcess: { queueItem: any; leadId: string }[] = [];
-    for (const leadId of processableLeadIds) {
-      const existing = queueLeadMap.get(leadId);
-      if (existing) {
-        itemsToProcess.push({ queueItem: existing, leadId });
-      } else {
-        // Create a virtual queue item for leads not yet in the queue
-        itemsToProcess.push({
-          queueItem: {
-            id: `virtual-${leadId}`,
-            lead_id: leadId,
-            campaign_id: campaignId,
-            email_account_id: emailAccount.id,
-            ai_account_id: null,
-            subject: "",
-            body: "",
-            sequence_number: 1,
-            thread_id: null,
-          },
-          leadId,
-        });
-      }
-    }
+    console.log(`[QUEUE] Found ${itemsToProcess.length} queue items for matched leads`);
 
     // =========================================================================
     // STEP 5: Process ONLY the keyword-matching leads within budget
@@ -1221,7 +1142,7 @@ if (assetId) {
       processed,
       failed,
       limitReached,
-      matchedKeywords: keywords,
+      matchedRoles: roles,
       totalMatching: matchingLeadIds.length,
       accountSentToday: (accountSentToday || 0) + processed,
       accountDailyLimit: 50,

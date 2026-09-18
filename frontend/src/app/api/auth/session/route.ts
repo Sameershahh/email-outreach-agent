@@ -1,27 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
 
-function getJwtSecret(): Uint8Array {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("JWT_SECRET not set");
-  return new TextEncoder().encode(secret);
-}
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export async function GET(req: NextRequest) {
-  const token = req.cookies.get("session-token")?.value
-    || req.headers.get("authorization")?.replace("Bearer ", "");
-
-  if (!token) {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
-  }
-
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
-    return NextResponse.json({
-      authenticated: true,
-      user: { id: payload.sub, username: "admin", role: "admin" },
+    const cookieHeader = req.headers.get("cookie") || "";
+    const authHeader = req.headers.get("authorization") || "";
+
+    const headers: Record<string, string> = {};
+    if (cookieHeader) headers["cookie"] = cookieHeader;
+    if (authHeader) headers["authorization"] = authHeader;
+
+    const backendRes = await fetch(`${BACKEND_URL}/api/auth/session`, {
+      method: "GET",
+      headers,
     });
-  } catch {
-    return NextResponse.json({ authenticated: false }, { status: 401 });
+
+    const data = await backendRes.json();
+    return NextResponse.json(data, { status: backendRes.status });
+  } catch (error: any) {
+    console.error("[API/auth/session] Proxy error:", error.message);
+    return NextResponse.json({ authenticated: false }, { status: 502 });
   }
 }

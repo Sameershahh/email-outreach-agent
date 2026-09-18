@@ -1,14 +1,11 @@
-/**
- * Vercel Cron endpoint for follow-up processing.
- * Runs every 5 minutes via Vercel Cron Jobs.
- */
 import { NextRequest, NextResponse } from "next/server";
+
+const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
 
   if (!cronSecret) {
-    console.error("[CRON] CRON_SECRET env var not set. Cron endpoint disabled.");
     return NextResponse.json({ error: "Cron endpoint not configured" }, { status: 503 });
   }
 
@@ -18,28 +15,18 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const { processQueue } = await import("@/lib/backend/queue/processor");
-    const { processFollowups } = await import("@/lib/backend/followups/index");
-    const { checkForReplies } = await import("@/lib/backend/replies/processor");
-
-    const [queueResult, followupResult, replyResult] = await Promise.all([
-      processQueue(),
-      processFollowups(),
-      checkForReplies(),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      timestamp: new Date().toISOString(),
-      queue: queueResult,
-      followups: followupResult,
-      replies: replyResult,
+    const backendRes = await fetch(`${BACKEND_URL}/api/cron/process`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${cronSecret}` },
     });
+
+    const data = await backendRes.json();
+    return NextResponse.json(data, { status: backendRes.status });
   } catch (error: any) {
-    console.error("[CRON] Error:", error.message);
+    console.error("[CRON] Proxy error:", error.message);
     return NextResponse.json(
-      { success: false, error: "Internal processing error" },
-      { status: 500 }
+      { success: false, error: "Backend unavailable" },
+      { status: 502 }
     );
   }
 }

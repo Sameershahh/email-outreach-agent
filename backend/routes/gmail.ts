@@ -84,6 +84,10 @@ router.get("/accounts/:id/check", requireAuth, async (req: Request, res: Respons
 
     if (!account) return res.status(404).json({ error: "Account not found" });
 
+    if (!account.oauth_credentials_encrypted) {
+      return res.status(400).json({ error: "Account not connected" });
+    }
+
     const accessToken = await ensureValidToken(account.oauth_credentials_encrypted, account.id);
     const healthy = await testGmailConnection(accessToken);
 
@@ -97,7 +101,7 @@ router.get("/accounts/:id/check", requireAuth, async (req: Request, res: Respons
 
     return res.json({ success: true, healthy });
   } catch (err: any) {
-    return res.json({ success: true, healthy: false, error: "Health check failed" });
+    return res.json({ success: true, healthy: false, error: err.message });
   }
 });
 

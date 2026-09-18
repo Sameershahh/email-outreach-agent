@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { requireAuth } from "../middleware/auth";
-import { handleDbError } from "./_helpers";
+import { handleDbError, stripSensitive } from "./_helpers";
 
 const router = Router();
 
@@ -8,7 +8,7 @@ router.get("/accounts", requireAuth, async (req: Request, res: Response) => {
   try {
     const { getAiAccounts } = await import("../db");
     const accounts = await getAiAccounts((req as any).userId);
-    res.json({ success: true, accounts });
+    res.json({ success: true, accounts: (accounts || []).map(stripSensitive) });
   } catch (error) {
     handleDbError(error, res, "Get ai accounts");
   }
@@ -24,7 +24,7 @@ router.post("/accounts", requireAuth, async (req: Request, res: Response) => {
     }
     accountData.status = "connected";
     const account = await createAiAccount((req as any).userId, accountData);
-    res.json({ success: true, account });
+    res.json({ success: true, account: stripSensitive(account) });
   } catch (error) {
     handleDbError(error, res, "Create ai account");
   }
@@ -43,7 +43,7 @@ router.patch("/accounts", requireAuth, async (req: Request, res: Response) => {
       updates.api_key_encrypted = encryptData(api_key);
     }
     const account = await updateAiAccount(id, updates);
-    res.json({ success: true, account });
+    res.json({ success: true, account: stripSensitive(account) });
   } catch (error) {
     handleDbError(error, res, "Update ai account");
   }

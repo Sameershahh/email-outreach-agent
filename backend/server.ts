@@ -19,13 +19,32 @@ import emailRoutes from "./routes/emails";
 
 const app = express();
 const PORT = process.env.BACKEND_PORT || 4000;
-const FRONTEND_URL = process.env.NEXT_PUBLIC_APP_URL || "";
+const FRONTEND_URLS = (process.env.NEXT_PUBLIC_APP_URL || "").split(",").map(s => s.trim()).filter(Boolean);
+const FRONTEND_URL = FRONTEND_URLS[0] || "";
 
 app.use(cors({
-  origin: FRONTEND_URL,
+  origin: (origin, callback) => {
+    if (origin && FRONTEND_URLS.includes(origin)) {
+      callback(null, true);
+    } else if (!origin) {
+      callback(null, false);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
   credentials: true,
 }));
 app.use(express.json({ limit: "10mb" }));
+
+// Security headers
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  res.setHeader("X-XSS-Protection", "1; mode=block");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 app.use((req, _res, next) => {
   const start = Date.now();
@@ -214,53 +233,58 @@ async function backfillRecipientData() {
   }
 }
 
-app.listen(PORT, () => {
-  console.log(`\n=== Backend Server ===`);
-  console.log(`URL:        http://localhost:${PORT}`);
-  console.log(`Frontend:   ${FRONTEND_URL}`);
-  console.log(`Auth:       ${process.env.DASHBOARD_PASSWORD ? "configured" : "MISSING DASHBOARD_PASSWORD"}`);
-  console.log(`JWT:        ${process.env.JWT_SECRET ? "configured" : "MISSING JWT_SECRET"}`);
-  console.log(`Supabase:   ${process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
-  console.log(`Google:     ${process.env.GOOGLE_CLIENT_ID?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
-  console.log(`Gemini:     ${process.env.GEMINI_API_KEY?.includes("placeholder") ? "PLACEHOLDER (add real key)" : "configured"}`);
-  
-  // Validate Gemini API key format
-  const geminiKey = process.env.GEMINI_API_KEY || "";
-  if (geminiKey && !geminiKey.includes("placeholder")) {
-    if (!geminiKey.startsWith("AIza")) {
-      console.warn(`\n[GEMINI WARNING] API key does not start with "AIza" — this may not be a valid Gemini API key.`);
-      console.warn(`  Current key starts with: "${geminiKey.substring(0, 6)}..."`);
-      console.warn(`  Get a valid key from: https://aistudio.google.com/apikey\n`);
-    }
-  }
-  console.log(`========================\n`);
-
-  // Run migrations and backfill in background on startup
-  runMigrations().catch(() => {});
-  backfillRecipientData().catch(() => {});
-
-  // ===========================================================================
-  // Automated Follow-Up Scheduler
-  // Runs every 5 minutes, picks up due follow-ups and sends them via AI
-  // ===========================================================================
-  const FOLLOWUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
-
-  setInterval(async () => {
-    try {
-      const { processFollowups } = await import("./followups");
-      const result = await processFollowups();
-      if (result.processed > 0) {
-        console.log(`[SCHEDULER] Follow-ups processed: ${result.processed}, errors: ${result.errors.length}`);
+// For local development only - on Vercel this file is imported by api/index.ts
+if (process.env.VERCEL !== "1") {
+  app.listen(PORT, () => {
+    console.log(`\n=== Backend Server ===`);
+    console.log(`URL:        http://localhost:${PORT}`);
+    console.log(`Frontend:   ${FRONTEND_URLS.join(", ") || "(not set)"}`);
+    console.log(`Auth:       ${process.env.DASHBOARD_PASSWORD ? "configured" : "MISSING DASHBOARD_PASSWORD"}`);
+    console.log(`JWT:        ${process.env.JWT_SECRET ? "configured" : "MISSING JWT_SECRET"}`);
+    console.log(`Supabase:   ${process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
+    console.log(`Google:     ${process.env.GOOGLE_CLIENT_ID?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
+    console.log(`Gemini:     ${process.env.GEMINI_API_KEY?.includes("placeholder") ? "PLACEHOLDER (add real key)" : "configured"}`);
+    
+    // Validate Gemini API key format
+    const geminiKey = process.env.GEMINI_API_KEY || "";
+    if (geminiKey && !geminiKey.includes("placeholder")) {
+      if (!geminiKey.startsWith("AIza")) {
+        console.warn(`\n[GEMINI WARNING] API key does not start with "AIza" — this may not be a valid Gemini API key.`);
+        console.warn(`  Current key starts with: "${geminiKey.substring(0, 6)}..."`);
+        console.warn(`  Get a valid key from: https://aistudio.google.com/apikey\n`);
       }
-      if (result.errors.length > 0) {
-        for (const err of result.errors) {
-          console.error(`[SCHEDULER] Follow-up error: ${err}`);
+    }
+    console.log(`========================\n`);
+
+    // Run migrations and backfill in background on startup
+    runMigrations().catch(() => {});
+    backfillRecipientData().catch(() => {});
+
+    // ===========================================================================
+    // Automated Follow-Up Scheduler (local dev only)
+    // On Vercel, use Vercel Cron Jobs instead
+    // ===========================================================================
+    const FOLLOWUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+
+    setInterval(async () => {
+      try {
+        const { processFollowups } = await import("./followups");
+        const result = await processFollowups();
+        if (result.processed > 0) {
+          console.log(`[SCHEDULER] Follow-ups processed: ${result.processed}, errors: ${result.errors.length}`);
         }
+        if (result.errors.length > 0) {
+          for (const err of result.errors) {
+            console.error(`[SCHEDULER] Follow-up error: ${err}`);
+          }
+        }
+      } catch (err: any) {
+        console.error(`[SCHEDULER] Follow-up processing failed:`, err.message);
       }
-    } catch (err: any) {
-      console.error(`[SCHEDULER] Follow-up processing failed:`, err.message);
-    }
-  }, FOLLOWUP_INTERVAL_MS);
+    }, FOLLOWUP_INTERVAL_MS);
 
-  console.log(`[SCHEDULER] Follow-up scheduler started (runs every ${FOLLOWUP_INTERVAL_MS / 1000}s)`);
-});
+    console.log(`[SCHEDULER] Follow-up scheduler started (runs every ${FOLLOWUP_INTERVAL_MS / 1000}s)`);
+  });
+}
+
+export default app;
