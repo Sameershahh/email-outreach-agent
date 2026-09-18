@@ -3,10 +3,8 @@ import app from "../server";
 
 const handler = serverless(app);
 
-export default async function(req: Request, res: Response) {
-  return handler(req, res);
+export default async function(request: any, response: any) {
+  return handler(request, response);
 }
 
-export const config = {
-  maxDuration: 60,
-};
+export const maxDuration = 60;
