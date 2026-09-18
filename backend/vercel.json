@@ -9,20 +9,11 @@
   "routes": [
     {
       "src": "/api/cron/process",
-      "dest": "/api/index.ts",
-      "headers": {
-        "x-vercel-cron-auth": "1"
-      }
+      "dest": "/api/index.ts"
     },
     {
       "src": "/api/(.*)",
       "dest": "/api/index.ts"
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/process",
-      "schedule": "*/5 * * * *"
     }
   ]
 }
