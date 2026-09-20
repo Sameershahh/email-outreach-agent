@@ -468,6 +468,19 @@ router.post("/:id/start", requireAuth, async (req: Request, res: Response) => {
       console.log(`[START] addLeadsToCampaign ignored: ${e?.message || e}`);
     }
 
+    // Clear old scheduled queue entries so re-starting works
+    const sbAdmin = (await import("../db/supabase-admin")).getSupabaseAdmin();
+    const { error: deleteErr } = await sbAdmin
+      .from("email_queue")
+      .delete()
+      .eq("campaign_id", campaignId)
+      .eq("status", "scheduled");
+    if (deleteErr) {
+      console.log(`[START] Clear old queue entries: ${deleteErr.message}`);
+    } else {
+      console.log(`[START] Cleared old scheduled queue entries for campaign`);
+    }
+
     let queued = 0;
     const now = new Date();
     console.log(`[START] Processing ${matchedLeadIds.length} leads into queue`);
@@ -501,7 +514,6 @@ router.post("/:id/start", requireAuth, async (req: Request, res: Response) => {
 
     console.log(`[START] Queued ${queued} items, updating campaign status`);
     const newStatus = queued > 0 ? "active" : "completed";
-    const sbAdmin = (await import("../db/supabase-admin")).getSupabaseAdmin();
     await sbAdmin.from("campaigns").update({ status: newStatus, updated_at: new Date().toISOString() }).eq("id", campaignId);
 
     await logActivity({

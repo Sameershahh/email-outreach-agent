@@ -20,6 +20,8 @@ production-env/
 .cache/
 dist/
 build/
+backend/api/index.js
+backend/dist/
 
 # IDE/Editor
 .vscode/

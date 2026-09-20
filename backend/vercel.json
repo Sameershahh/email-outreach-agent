@@ -1,19 +1,15 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "api/index.ts",
-      "use": "@vercel/node"
-    }
-  ],
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
   "routes": [
     {
-      "src": "/api/cron/process",
-      "dest": "/api/index.ts"
+      "src": "/api/(.*)",
+      "dest": "/dist/index.js"
     },
     {
-      "src": "/api/(.*)",
-      "dest": "/api/index.ts"
+      "src": "/(.*)",
+      "dest": "/dist/index.js"
     }
   ]
 }

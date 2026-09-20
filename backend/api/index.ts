@@ -1,10 +1,10 @@
 import serverless from "serverless-http";
-import app from "../server.js";
+import app from "../server";
 
 const handler = serverless(app);
 
-export default async function (req, res) {
+module.exports = function (req: any, res: any) {
   return handler(req, res);
-}
+};
 
-export const maxDuration = 60;
+module.exports.maxDuration = 60;
