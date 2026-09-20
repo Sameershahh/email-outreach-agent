@@ -24,10 +24,10 @@ const FRONTEND_URL = FRONTEND_URLS[0] || "";
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (origin && FRONTEND_URLS.includes(origin)) {
+    if (!origin || origin === "null") {
       callback(null, true);
-    } else if (!origin) {
-      callback(null, false);
+    } else if (FRONTEND_URLS.includes(origin)) {
+      callback(null, true);
     } else {
       callback(new Error("Not allowed by CORS"));
     }
