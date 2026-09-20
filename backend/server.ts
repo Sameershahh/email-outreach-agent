@@ -29,6 +29,7 @@ app.use(cors({
     } else if (FRONTEND_URLS.includes(origin)) {
       callback(null, true);
     } else {
+      console.error(`[CORS] Rejected origin: "${origin}" | Allowed: ${JSON.stringify(FRONTEND_URLS)}`);
       callback(new Error("Not allowed by CORS"));
     }
   },
