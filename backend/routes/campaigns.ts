@@ -410,6 +410,13 @@ router.post("/:id/start", requireAuth, async (req: Request, res: Response) => {
 
     const hasTargeting = roles.length > 0 || jobTypes.length > 0;
 
+    if (!hasTargeting) {
+      res.status(400).json({
+        error: "No targeting criteria set. Please add at least one target role or job type before starting the campaign.",
+      });
+      return;
+    }
+
     let matchedLeadIds: string[];
     if (hasTargeting) {
       // Normalize for fuzzy matching: replace hyphens with spaces, collapse multiple spaces
@@ -823,10 +830,16 @@ router.post("/:id/process", requireAuth, async (req: Request, res: Response) => 
     const errors: string[] = [];
     const errorDetails: { lead: string; message: string; code?: string; helpUrl?: string }[] = [];
 
-    for (const { queueItem: item, leadId } of itemsToProcess) {
+    for (let i = 0; i < itemsToProcess.length; i++) {
+      const { queueItem: item, leadId } = itemsToProcess[i];
       if (processed >= remainingBudget) {
         limitReached = true;
         break;
+      }
+
+      // Rate limit: 4s delay between emails to avoid Gemini free tier 429 errors
+      if (i > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 4000));
       }
 
       const lead = await getLeadById(leadId);

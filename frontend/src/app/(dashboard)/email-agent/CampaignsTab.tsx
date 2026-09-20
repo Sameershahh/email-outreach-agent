@@ -143,6 +143,14 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
     setSaving(true);
     setResult(null);
 
+    // Auto-add any unconfirmed role from input field
+    let finalRoles = [...targetRoles];
+    if (roleInput.trim() && !finalRoles.includes(roleInput.trim())) {
+      finalRoles.push(roleInput.trim());
+      setTargetRoles(finalRoles);
+    }
+    setRoleInput("");
+
     try {
       const res = await apiFetch("/api/campaigns", {
         method: "POST",
@@ -156,7 +164,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
           max_followups: maxFollowups,
           email_account_id: accountId,
           attached_asset_ids: selectedAssets.length > 0 ? selectedAssets : [],
-          target_roles: targetRoles,
+          target_roles: finalRoles,
           target_job_types: targetJobTypes,
           engagement_type: engagementType,
           timezone: "UTC",
@@ -337,6 +345,14 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
     setSaving(true);
     setResult(null);
 
+    // Auto-add any unconfirmed role from input field
+    let finalRoles = [...targetRoles];
+    if (roleInput.trim() && !finalRoles.includes(roleInput.trim())) {
+      finalRoles.push(roleInput.trim());
+      setTargetRoles(finalRoles);
+    }
+    setRoleInput("");
+
     try {
       const res = await apiFetch(`/api/campaigns/${editingCampaign.id}`, {
         method: "PATCH",
@@ -349,7 +365,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
           followup_delay_days: followupDelayDays,
           max_followups: maxFollowups,
           attached_asset_ids: selectedAssets,
-          target_roles: targetRoles,
+          target_roles: finalRoles,
           target_job_types: targetJobTypes,
           engagement_type: engagementType,
         }),
