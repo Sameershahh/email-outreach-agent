@@ -1076,6 +1076,13 @@ if (assetId) {
           console.error(`[process] Failed to log email for lead ${lead.id}:`, emailLogErr);
         }
 
+        // Mark lead as reached so it won't be targeted again
+        try {
+          await sb.from("leads").update({ status: "reached" }).eq("id", lead.id);
+        } catch (statusErr) {
+          console.error(`[process] Failed to update lead status for ${lead.id}:`, statusErr);
+        }
+
         await logActivity({
           user_id: userId,
           event_type: "email_sent",
