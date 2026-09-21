@@ -135,7 +135,7 @@ router.get("/connect", requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-router.get("/callback", requireAuth, async (req: Request, res: Response) => {
+router.get("/callback", async (req: Request, res: Response) => {
   const code = req.query.code as string;
   const error = req.query.error as string;
   const frontendUrl = process.env.NEXT_PUBLIC_APP_URL;
