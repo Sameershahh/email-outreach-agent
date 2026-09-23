@@ -87,13 +87,14 @@ const COLUMN_MAP: Record<string, keyof LeadImportRow> = {
   type: "engagement_type",
   job_type: "engagement_type",
   lead_type: "engagement_type",
+  freelance_job: "engagement_type",
   notes: "notes",
   comments: "notes",
 };
 
 function normalizeColumns(headers: string[]): { original: string; mapped: string }[] {
   return (headers || []).map((h) => {
-    const normalized = h.toLowerCase().trim().replace(/[\s-]+/g, "_");
+    const normalized = h.toLowerCase().trim().replace(/[\s-/]+/g, "_");
     return { original: h, mapped: COLUMN_MAP[normalized] || normalized };
   });
 }
@@ -136,7 +137,7 @@ function validateEmail(email: string): boolean {
 function normalizeEngagementType(val: string | undefined): "job" | "freelance" {
   if (!val) return "job";
   const normalized = val.toLowerCase().trim();
-  if (["freelance", "contract", "project", "gig", "freelancer", "contractor"].includes(normalized)) {
+  if (/freelance|contract|project|gig/i.test(normalized)) {
     return "freelance";
   }
   return "job";
@@ -176,7 +177,7 @@ export function parseCsv(content: string): ImportResult {
 
     const metadata: Record<string, unknown> = {};
     for (const key of Object.keys(raw)) {
-      const normalizedKey = key.toLowerCase().trim().replace(/[\s-]+/g, "_");
+      const normalizedKey = key.toLowerCase().trim().replace(/[\s-/]+/g, "_");
       if (!COLUMN_MAP[normalizedKey] && normalizedKey !== "email" && raw[key]) {
         metadata[normalizedKey] = raw[key];
       }
