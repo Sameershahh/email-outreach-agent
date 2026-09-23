@@ -137,20 +137,84 @@ Rules:
   }
 
   async generateEmail(input: EmailGenerationInput): Promise<GeneratedEmail> {
-    const leadEmail = input.lead.email || "unknown";
-    const leadName = input.lead.name || leadEmail.split("@")[0] || "unknown";
-    const leadCompany = input.lead.company || "unknown";
-    const leadRole = input.lead.role || "unknown";
+    const lead = input.lead || {};
+    const metadata = (lead.metadata || {}) as Record<string, unknown>;
+    const leadEmail = lead.email || "unknown";
     const senderName = input.sender_name || "the sender";
-    const firstName = leadName.split(" ")[0] || "there";
+    const engagementType = input.engagement_type || "job";
 
-    console.log(`[Lead] Processing ${leadName} (${leadEmail})`);
+    console.log(`[Lead] Processing ${lead.name || leadEmail} (${leadEmail})`);
 
     if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim().length === 0) {
       console.error('[GEMINI ERROR]: GEMINI_API_KEY is missing from environment variables!');
     }
 
-    const engagementType = input.engagement_type || "job";
+    // =========================================================================
+    // Field extraction helpers (placeholder-safe)
+    // =========================================================================
+    const cleanField = (v: unknown): string | null => {
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim();
+      if (!s) return null;
+      const lower = s.toLowerCase();
+      const knownPlaceholders = new Set([
+        "-", "--", "—", "–", "n/a", "n/a.", "na", "none", "null", "undefined", "tbd",
+        "to be determined", "not provided", "unknown", "ffreelance", ".", "(empty)", "empty",
+      ]);
+      if (knownPlaceholders.has(lower)) return null;
+      if (/^(\[email\s?protected\]|n\/?a|na|none|null|tbd|to ?be ?determined|[-—–.]{1,4}|_+|either)$/i.test(lower)) return null;
+      return s;
+    };
+
+    const isUrlishString = (v: string): boolean => {
+      const s = v.trim().toLowerCase();
+      if (/^https?:\/\//.test(s)) return true;
+      if (/^www\./.test(s)) return true;
+      if (s.includes("linkedin.com")) return true;
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/.test(s)) return true;
+      return false;
+    };
+
+    const readField = (key: string): string | null => {
+      const direct = (lead as Record<string, unknown>)[key];
+      const directClean = cleanField(direct);
+      if (directClean) return directClean;
+      const normKey = key.toLowerCase().replace(/[_-\s]+/g, "");
+      for (const [k, v] of Object.entries(metadata)) {
+        if (k.toLowerCase().replace(/[_-\s]+/g, "") === normKey) {
+          const cleaned = cleanField(v);
+          if (cleaned) return cleaned;
+        }
+      }
+      return null;
+    };
+
+    const cap = (s: string | null, max: number): string | null =>
+      s && s.length > max ? `${s.slice(0, max).trim()}…` : s;
+
+    const firstNameRaw = readField("first_name");
+    const lastNameRaw = readField("last_name");
+    const fullName = readField("name") || (firstNameRaw && lastNameRaw ? `${firstNameRaw} ${lastNameRaw}` : null);
+    const company = cap(readField("company"), 200);
+    const role = cap(readField("role"), 200);
+    const jobUrl = cap(readField("job_url"), 300);
+    const location = cap(readField("location"), 200);
+    const source = cap(readField("source"), 200);
+    const linkedinUrl = readField("linkedin_url");
+    const companyUrl = readField("company_url");
+    const needsRaw = cap(readField("needs"), 600);
+    const notesRaw = cap(readField("notes"), 600);
+
+    const firstName = firstNameRaw || (fullName ? fullName.split(/\s+/)[0] : null) || null;
+    const firstNameUsable =
+      firstName &&
+      firstName.length >= 2 &&
+      firstName.length <= 40 &&
+      /[a-zA-ZÀ-ÿ]/.test(firstName) &&
+      !/[\d@()<>{}[\]\\/;,_]/.test(firstName);
+    const greeting = firstNameUsable ? `Hi ${firstName!.replace(/[.,;:—-]+$/, "")},` : "Hello,";
+
+    console.log(`[Lead Context] company="${company || "∅"}" role="${role || "∅"}" needs="${needsRaw ? "present" : "∅"}" notes="${notesRaw ? "present" : "∅"}" location="${location || "∅"}" source="${source || "∅"}"`);
 
     // =========================================================================
     // Build the asset/knowledge section
@@ -185,21 +249,40 @@ Use this as the SENDER'S background. Extract specific projects, skills, technolo
       : "";
 
     // =========================================================================
+    // Lead context (only includes genuinely present fields)
+    // =========================================================================
+    const contextLines: string[] = [];
+    const pushLine = (label: string, v: string | null, check?: (s: string) => boolean) => {
+      if (v && (check ? check(v) : true)) contextLines.push(`- ${label}: ${v}`);
+    };
+    pushLine("Recipient Name", fullName, (s) => s.length <= 160);
+    pushLine("Company", company, (s) => s.length <= 200);
+    pushLine("Role", role, (s) => s.length <= 200);
+    pushLine("Location", location);
+    pushLine("Source", source);
+    pushLine("LinkedIn URL", linkedinUrl, isUrlishString);
+    pushLine("Company URL", companyUrl, isUrlishString);
+    pushLine("Job URL", jobUrl, isUrlishString);
+
+    const leadInfoSection = `
+LEAD INFORMATION (the fields below are the ONLY real facts you have. Anything NOT listed here is UNKNOWN — do not reference, assume, or invent it):
+${contextLines.length > 0 ? contextLines.join("\n") : "- No additional context is available for this recipient."}
+${needsRaw ? `\nWHAT THIS PERSON/COMPANY NEEDS (from the sender's research):\n${needsRaw}` : ""}
+${notesRaw ? `\nADDITIONAL RESEARCH NOTES:\n${notesRaw}` : ""}`;
+
+    // =========================================================================
     // Engagement type specific instructions
     // =========================================================================
     const engagementSection = engagementType === "freelance"
-      ? `\nENGAGEMENT TYPE: FREELANCE / PROJECT / CONTRACT
+      ? `\nENGAGEMENT TYPE: FREELANCE / PROJECT / CONTRACT (short cold-outreach / proposal voice)
 - This is a freelance, project-based, or contract opportunity.
-- Focus on: the specific problem/deliverable they need and the relevant capability you can genuinely provide.
-- Reference the job description details directly — show you understand their specific needs.
-- Tone: Formal but warm, professional, humanized.
-- Do NOT mention benefits, salary, or full-time employment terms.
-- Mention availability, turnaround time, or working style if relevant.`
-      : `\nENGAGEMENT TYPE: JOB
+- Voice: a concise, formal, professional proposal from a specialist — NOT a job application letter. Do NOT write "I am applying for this position". Write as a freelancer offering relevant capability for their stated need.
+- Focus on the specific problem/deliverable they need and the concrete value you can provide.
+- Do NOT mention salary, benefits, or full-time employment terms. Avoid generic pitching phrases such as "I can help you grow" or "I would be a great asset".`
+      : `\nENGAGEMENT TYPE: JOB (candidate voice)
 - This is a full-time, part-time, or remote job opportunity.
-- Focus on: the strongest overlap between the job requirements and your actual experience/projects.
-- Tone: Professional, concise.
-- Reference specific requirements from the job description.
+- Voice: a professional candidate contacting an HR contact/recruiter directly. Formal, concise, self-assured — NOT desperate, NOT salesy.
+- If the context instead suggests a business owner/prospect being pitched (e.g., a role like "Owner" or "Manager", a need such as an AI chatbot or booking system, a Google Maps listing), use the short, formal outreach voice of a specialist offering a service — do NOT write a job-application cover letter.
 - Do NOT mention freelance rates, project timelines, or contract terms.`;
 
     // =========================================================================
@@ -209,51 +292,58 @@ Use this as the SENDER'S background. Extract specific projects, skills, technolo
 
 You must follow this 3-step process internally before writing the email:
 
-=== STEP 1: ANALYZE THE OPPORTUNITY ===
+=== STEP 1: ANALYZE THE RECIPIENT & OPPORTUNITY ===
 Read the lead information below. Extract:
-- Key requirements, technologies, responsibilities
-- Problems they need solved or deliverables they need
-- Relevant company context
+- What this specific person/company actually needs or is hiring for (their needs, a stated problem, a technology they mentioned)
+- Relevant company and role context
+- Note carefully what is NOT listed — those gaps are unknown and must never be guessed.
 
 === STEP 2: ANALYZE THE SENDER'S KNOWLEDGE ASSETS ===
 Read the knowledge asset (if provided). Find the strongest genuine matches between the sender's background and this specific opportunity. Only use real evidence from the documents — never fabricate.
 
 === STEP 3: WRITE THE EMAIL ===
-Combine the opportunity analysis (Step 1) with the relevant knowledge matches (Step 2) to write a highly specific email.
-
-LEAD INFORMATION:
-- Recipient Name: ${input.lead.name || "there"}
-- Company: ${input.lead.company || "the company"}
-- Role/Position: ${input.lead.role || "the position"}
-- Job URL: ${input.lead.job_url || "N/A"}
+Combine the recipient analysis (Step 1) with the genuine knowledge matches (Step 2) to write a specific, human-sounding email.
+${leadInfoSection}
 
 SENDER IDENTITY:
 - Sender Name: ${senderName}
-- You are writing ON BEHALF of the sender — the sender is the candidate/applicant, NOT a recruiter.
+- You are writing ON BEHALF of the sender — the sender is the candidate applicant or freelancer reaching out directly, NOT a recruiter.
 ${assetSection}
 ${engagementSection}
 ${customInstructions}
 ${followupSection}
 
 SUBJECT LINE RULES:
-- For JOB applications: "Application for {Role} - {SenderName}"
-- For FREELANCE/project opportunities: "{Specific Value} for {Company} - {SenderName}"
-- Never use recruiter phrasing. You are the CANDIDATE applying.
-- Keep under 100 characters.
+- JOB: "Application for {Role} - {SenderName}"
+- FREELANCE/project: "{Specific Value} for {Company} - {SenderName}"
+- If it is clearly a business prospect (not a job posting): "{Specific value you offer} for {Company}"
+- Under 100 characters. No ALL-CAPS, no punctuation gimmicks, no clickbait.
+
+BANNED PHRASING (NEVER use these):
+- "I hope this email finds you well", "I hope this finds you well", "I hope you are doing well"
+- "I'd love to", "I would love to", "I am excited", "I'm excited", "thrilled"
+- "cutting-edge", "state-of-the-art", "best-in-class", "game-changer", "leverage", "dive into", "seamless"
+- "in today's fast-paced world", "I believe I would be a valuable addition", "great fit", "perfect fit"
+- "circle back", "touch base", "passionate about", "let's connect"
+- No exclamation marks. No emoji. No ALL-CAPS words. No buzzword stacking.
 
 EMAIL RULES:
 1. Body MUST be a complete, readable email — never empty.
-2. Start with "Hi ${firstName}," (use recipient's first name).
-3. Reference their SPECIFIC role and company — not generic.
-4. If a knowledge asset is provided, weave 1-2 specific, relevant details naturally into the body. Do NOT list everything — only the strongest matches.
-5. Do NOT invent experience, skills, company facts, or achievements.
-6. Do NOT force personalization when there is no genuine information to reference.
-7. Avoid generic phrases: "solid foundation", "passion for pushing boundaries", "excited about your innovative work", "great fit", "I believe I would be a valuable addition", "love to connect".
-8. Prioritize relevance and evidence over impressive wording.
-9. Keep it 80-130 words. Concise and natural.
-10. End with a clear, specific call-to-action (not generic "let's chat").
-11. Sign off with: "Best regards,\\n${senderName}"
-12. The email should NOT sound like an AI-generated template or generic cover letter.
+2. Start the body with exactly: "${greeting}"
+   - Use this greeting verbatim. Do not replace or "improve" it. (A neutral "Hello," was chosen on purpose when the recipient's name is missing or unusable — keep it.)
+3. After the greeting, open with a specific, varied first sentence. Do NOT default to "I noticed..." or "I came across..." every time. Vary the opener across leads — sometimes start with their stated need, sometimes a concrete capability relevant to their role, sometimes a pointed observation from the context — whichever reads most genuine for THIS lead.
+4. If "WHAT THIS PERSON/COMPANY NEEDS" is present, make it the PRIMARY hook: pick the 1-2 most specific, genuine signals (a technology, a role they're hiring for, an obvious gap) and reference them in your own words. Never paste the field verbatim and never enumerate the whole list.
+5. If only "ADDITIONAL RESEARCH NOTES" exists, use a note only when it is a genuine, natural personalization hook. Ignore logistical/application-method notes (e.g., "send CV to", "apply via", "comment Interested", contact numbers listed as action steps). Do not copy them into the email.
+6. If Needs and notes are BOTH absent, fall back to a formal, sincere email based only on Company and Role — general but not vague. Never invent specifics.
+7. If a knowledge asset is provided, weave 1-2 specific, relevant details naturally into the body. Do NOT list everything — only the strongest genuine matches.
+8. Do NOT invent experience, skills, technologies, projects, company facts, or achievements not present in the asset or context. If you have no genuine evidence, favor a modest, honest sentence over an impressive-sounding invented one.
+9. Tone: formal, concise, professional, human. Shorter sentences preferred. No fluff, no generic praise of the company, no filler.
+10. Keep the body 80-130 words (not counting greeting and sign-off).
+11. End with one clear, specific, low-pressure CTA (e.g., a request for a brief call or a request to share a portfolio/relevant sample) — never a generic "let's chat".
+12. Sign off with exactly:
+"Best regards,
+${senderName}"
+13. The final email must read like a real professional wrote it — not like an AI-generated template. Vary sentence structure and sentence lengths.
 
 Return JSON:
 {
@@ -265,18 +355,18 @@ Return JSON:
   "knowledge_matches": "brief summary of what matches you found from the sender's documents (or 'No matching documents provided' if none)"
 }`;
 
-    console.log(`[Job Analysis] Extracting requirements for ${leadRole} at ${leadCompany}...`);
+    console.log(`[Job Analysis] Extracting requirements for ${role || leadEmail} at ${company || "unknown company"}...`);
     console.log(`[Knowledge] Searching uploaded documents for matches...`);
 
     let rawResult: any;
     try {
       rawResult = await this.generateJson<any>(prompt);
     } catch (err: any) {
-      console.error(`[Generation] FAILED for ${leadName}: ${err?.message || err}`);
+      console.error(`[Generation] FAILED for ${fullName || leadEmail}: ${err?.message || err}`);
       const fallbackSubject = engagementType === "freelance"
-        ? `${leadRole} Solutions for ${leadCompany} - ${senderName}`
-        : `Application for ${leadRole} - ${senderName}`;
-      const fallbackBody = `Hi ${firstName},\n\nI came across the ${leadRole} ${engagementType === "freelance" ? "project" : "position"} at ${leadCompany} and wanted to reach out. I have relevant experience and would welcome the opportunity to discuss how I can contribute.\n\nBest regards,\n${senderName}`;
+        ? `${role || "Freelance"} Solutions for ${company || "your company"} - ${senderName}`
+        : `Application for ${role || "the role"} - ${senderName}`;
+      const fallbackBody = `${greeting}\n\nI found the ${role || "role"} at ${company || "your company"} and wanted to reach out. I have relevant experience and would welcome a brief conversation about how I can contribute.\n\nBest regards,\n${senderName}`;
       return { subject: fallbackSubject, body: fallbackBody, personalization_summary: "Fallback used due to API error", confidence: 0.3 } as GeneratedEmail;
     }
 
@@ -292,24 +382,24 @@ Return JSON:
     }
     console.log(`[Generation] Creating personalized email...`);
 
-    const subject = rawResult?.subject || `Re: ${leadRole} at ${leadCompany}`;
+    const subject = rawResult?.subject || `Re: ${role || "opportunity"} at ${company || "the company"}`;
     let body = rawResult?.body || rawResult?.content || rawResult?.email_body || rawResult?.message || "";
 
     if (!body || body.trim().length === 0) {
-      console.warn(`[Generation] Empty body for ${leadName}, using fallback`);
-      body = `Hi ${firstName},\n\nI noticed the ${leadRole} ${engagementType === "freelance" ? "project" : "opening"} at ${leadCompany} and wanted to reach out. I have relevant experience and believe I can add value.\n\nBest regards,\n${senderName}`;
+      console.warn(`[Generation] Empty body for ${fullName || leadEmail}, using fallback`);
+      body = `${greeting}\n\nI found the ${role || "role"} at ${company || "your company"} and wanted to reach out. I have relevant experience and would welcome a brief conversation about how I can contribute.\n\nBest regards,\n${senderName}`;
     }
 
     // Validate body quality
     const bodyLower = body.toLowerCase();
-    const hasGreeting = bodyLower.includes("hi ") || bodyLower.includes("hello ") || bodyLower.includes("dear ");
+    const hasGreeting = bodyLower.includes("hi ") || bodyLower.includes("hello") || bodyLower.includes("dear ");
     const hasSignoff = bodyLower.includes("regard") || bodyLower.includes("sincerely") || bodyLower.includes("best");
 
     if (!hasGreeting || !hasSignoff) {
-      console.warn(`[Generation] Warning: Email for ${leadName} missing greeting (${hasGreeting}) or signoff (${hasSignoff})`);
+      console.warn(`[Generation] Warning: Email for ${fullName || leadEmail} missing greeting (${hasGreeting}) or signoff (${hasSignoff})`);
     }
 
-    console.log(`[Generation] Email generated successfully for ${leadName}`);
+    console.log(`[Generation] Email generated successfully for ${fullName || leadEmail}`);
 
     return {
       subject,

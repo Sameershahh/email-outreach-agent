@@ -21,9 +21,17 @@ export interface EmailGenerationInput {
   lead: {
     email?: string | null;
     name?: string | null;
+    first_name?: string | null;
+    last_name?: string | null;
     company?: string | null;
     role?: string | null;
     job_url?: string | null;
+    location?: string | null;
+    source?: string | null;
+    linkedin_url?: string | null;
+    company_url?: string | null;
+    notes?: string | null;
+    metadata?: Record<string, unknown> | null;
   };
   classification: LeadClassification;
   template: {

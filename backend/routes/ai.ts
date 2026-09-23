@@ -165,7 +165,21 @@ router.post("/generate-email", requireAuth, async (req: Request, res: Response) 
           const apiKey = decryptData(aiAccount.api_key_encrypted);
           const aiProvider = getAIProvider(apiKey, aiAccount.model);
           const generated = await aiProvider.generateEmail({
-            lead: { email: lead.email, name: lead.name, company: lead.company, role: lead.role, job_url: lead.job_url },
+            lead: {
+              email: lead.email,
+              name: lead.name,
+              first_name: lead.first_name,
+              last_name: lead.last_name,
+              company: lead.company,
+              role: lead.role,
+              job_url: lead.job_url,
+              location: lead.location,
+              source: lead.source,
+              linkedin_url: lead.linkedin_url,
+              company_url: lead.company_url,
+              notes: (lead as any).notes,
+              metadata: lead.metadata,
+            },
             classification: classification as never,
             template: { subject: finalSubject, body: finalBody },
             asset: assetContent,

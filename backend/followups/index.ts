@@ -263,7 +263,21 @@ export async function processFollowups(): Promise<{
           });
 
           const generated = await aiProvider.generateEmail({
-            lead: { email: lead.email, name: lead.name, company: lead.company, role: lead.role },
+            lead: {
+              email: lead.email,
+              name: lead.name,
+              first_name: lead.first_name,
+              last_name: (lead as any).last_name,
+              company: lead.company,
+              role: lead.role,
+              job_url: (lead as any).job_url,
+              location: (lead as any).location,
+              source: (lead as any).source,
+              linkedin_url: (lead as any).linkedin_url,
+              company_url: (lead as any).company_url,
+              notes: (lead as any).notes,
+              metadata: (lead as any).metadata,
+            },
             classification: {
               opportunity_type: engagementType === "freelance" ? "freelance" : "job",
               category: "other",

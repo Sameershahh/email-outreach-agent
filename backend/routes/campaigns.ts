@@ -992,7 +992,21 @@ if (assetId) {
             const customPrompt = campaign.custom_prompt || campaign.description || "Write a polite, personalized B2B outreach email";
             console.log(`[Generation] Creating personalized email for ${lead.email}...`);
             const generated = await aiProvider.generateEmail({
-              lead: { email: lead.email, name: lead.name, company: lead.company, role: lead.role, job_url: lead.job_url },
+              lead: {
+                email: lead.email,
+                name: lead.name,
+                first_name: lead.first_name,
+                last_name: lead.last_name,
+                company: lead.company,
+                role: lead.role,
+                job_url: lead.job_url,
+                location: lead.location,
+                source: lead.source,
+                linkedin_url: lead.linkedin_url,
+                company_url: lead.company_url,
+                notes: (lead as any).notes,
+                metadata: lead.metadata,
+              },
               classification: classification as never,
               template: { subject: finalSubject, body: finalBody },
               asset: assetContent,
@@ -1325,7 +1339,21 @@ router.post("/:id/process-followups", requireAuth, async (req: Request, res: Res
             console.log('[CAMPAIGN ROUTE]: Passing prompt to generateEmail (follow-up):', followupPrompt);
             console.log('[CAMPAIGN EXEC] Calling generateEmail for:', lead.email);
             const generated = await followupAiProvider.generateEmail({
-              lead: { email: lead.email, name: lead.name, company: lead.company, role: lead.role, job_url: lead.job_url },
+              lead: {
+                email: lead.email,
+                name: lead.name,
+                first_name: (lead as any).first_name,
+                last_name: (lead as any).last_name,
+                company: lead.company,
+                role: lead.role,
+                job_url: (lead as any).job_url,
+                location: (lead as any).location,
+                source: (lead as any).source,
+                linkedin_url: (lead as any).linkedin_url,
+                company_url: (lead as any).company_url,
+                notes: (lead as any).notes,
+                metadata: (lead as any).metadata,
+              },
               classification: {
                 opportunity_type: "general_outreach",
                 category: "other",
