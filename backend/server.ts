@@ -69,7 +69,7 @@ app.use("/api/analytics", analyticsRoutes);
 app.use("/api/approvals", approvalRoutes);
 app.use("/api/followups", followupRoutes);
 app.use("/api/emails", emailRoutes);
-app.use("/api/cron", cronRoutes);
+app.use("/api/v1/run-agent-77a2", cronRoutes);
 
 app.get("/api/health", (_req, res) => {
   const hasSupabase = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.NEXT_PUBLIC_SUPABASE_URL.includes("placeholder"));

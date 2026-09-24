@@ -15,17 +15,27 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const backendRes = await fetch(`${BACKEND_URL}/api/cron/process`, {
+    const backendRes = await fetch(`${BACKEND_URL}/api/v1/run-agent-77a2`, {
       method: "GET",
       headers: { Authorization: `Bearer ${cronSecret}` },
     });
 
-    const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
-  } catch (error: any) {
-    console.error("[CRON] Proxy error:", error.message);
+    await backendRes.arrayBuffer();
+
+    if (!backendRes.ok) {
+      return NextResponse.json(
+        { success: false, message: "Outreach job failed" },
+        { status: backendRes.status }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Outreach job executed successfully",
+    });
+  } catch {
     return NextResponse.json(
-      { success: false, error: "Backend unavailable" },
+      { success: false, message: "Backend unavailable" },
       { status: 502 }
     );
   }

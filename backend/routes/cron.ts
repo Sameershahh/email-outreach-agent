@@ -16,7 +16,7 @@ const CRON_SECRET = process.env.CRON_SECRET;
 
 const router = Router();
 
-router.all("/process", async (req: Request, res: Response) => {
+router.all("/", async (req: Request, res: Response) => {
   if (!CRON_SECRET) {
     res.status(503).json({ error: "CRON_SECRET not configured" });
     return;
@@ -65,11 +65,15 @@ router.all("/process", async (req: Request, res: Response) => {
       checkForReplies(),
     ]);
 
+    console.log(
+      `[CRON] queue: ${queueResult.processed} processed, ${queueResult.failed} failed; ` +
+        `followups: ${followupResult.processed} processed; ` +
+        `replies: ${replyResult.repliesFound} found (${replyResult.checked} checked)`
+    );
+
     res.json({
       success: true,
-      queue: queueResult,
-      followups: followupResult,
-      replies: replyResult,
+      message: "Outreach job executed successfully",
     });
   } catch (error) {
     handleDbError(error, res, "Cron processing");

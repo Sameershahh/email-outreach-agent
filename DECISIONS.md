@@ -44,5 +44,5 @@ In-memory sliding window rate limiter for auth endpoints.
 No Redis dependency in V1.
 
 ## Decision 12: Cron processing
-Queue processing, follow-ups, and reply detection handled via `/api/cron/process`.
-Compatible with Vercel cron or external triggers.
+Queue processing, follow-ups, and reply detection handled via the obfuscated endpoint `/api/v1/run-agent-77a2`.
+Compatible with Vercel cron or external triggers. Responses return a generic status only; no lead data or internal state is exposed.

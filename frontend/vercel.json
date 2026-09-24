@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/cron/process",
+      "path": "/api/v1/run-agent-77a2",
       "schedule": "0 0 * * *"
     }
   ],
