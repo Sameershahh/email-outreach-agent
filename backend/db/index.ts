@@ -5,6 +5,7 @@ import type {
   EmailQueueItem, Email, EmailEvent, Reply, Followup,
   OutreachJob, ActivityLogEntry, Setting,
   UUID, LeadStatus, CampaignStatus, QueueStatus,
+  WhatsAppSettings, WhatsAppConversation, WhatsAppMessage, WhatsAppPrompt,
 } from "../../shared/types/database";
 
 const DB = () => getSupabaseAdmin();
@@ -1089,4 +1090,210 @@ export async function getAnalyticsOverview(userId: UUID) {
   } catch {
     return zero;
   }
+}
+
+// =============================================================================
+// WhatsApp Bot (Phase 1)
+// Isolated from email outreach. Tables created in migration 015.
+// =============================================================================
+
+export async function getWhatsAppSettings(userId: UUID): Promise<WhatsAppSettings | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_settings")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppSettings | null;
+}
+
+export async function upsertWhatsAppSettings(
+  userId: UUID,
+  fields: Partial<Pick<WhatsAppSettings, "phone_number_id" | "business_account_id" | "status">>
+): Promise<WhatsAppSettings> {
+  const { data, error } = await DB()
+    .from("whatsapp_settings")
+    .upsert(
+      { user_id: userId, ...fields, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    )
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WhatsAppSettings;
+}
+
+export async function getWhatsAppConversationById(userId: UUID, id: UUID): Promise<WhatsAppConversation | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppConversation | null;
+}
+
+export async function getWhatsAppConversationByWaId(userId: UUID, waId: string): Promise<WhatsAppConversation | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("wa_id", waId)
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppConversation | null;
+}
+
+export async function createWhatsAppConversation(
+  fields: Partial<WhatsAppConversation>
+): Promise<WhatsAppConversation> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .insert(fields)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WhatsAppConversation;
+}
+
+export async function updateWhatsAppConversation(
+  id: UUID,
+  updates: Partial<WhatsAppConversation>
+): Promise<WhatsAppConversation | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .update({ ...updates, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppConversation | null;
+}
+
+export async function incrementWhatsAppUnread(id: UUID): Promise<void> {
+  try {
+    const { data, error } = await DB()
+      .from("whatsapp_conversations")
+      .select("unread_count")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) return;
+    const next = Number(data.unread_count || 0) + 1;
+    await DB()
+      .from("whatsapp_conversations")
+      .update({ unread_count: next })
+      .eq("id", id);
+  } catch {
+    // Best-effort counter increment - never crash the webhook handler.
+  }
+}
+
+export async function getWhatsAppConversations(userId: UUID): Promise<WhatsAppConversation[]> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .select("*")
+    .eq("user_id", userId)
+    .order("last_message_at", { ascending: false });
+  if (error) throw error;
+  return (data || []) as WhatsAppConversation[];
+}
+
+export async function getWhatsAppMessageByProviderId(userId: UUID, providerMessageId: string): Promise<WhatsAppMessage | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("provider_message_id", providerMessageId)
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppMessage | null;
+}
+
+export async function createWhatsAppMessage(
+  message: Partial<WhatsAppMessage>
+): Promise<WhatsAppMessage> {
+  const { data, error } = await DB()
+    .from("whatsapp_messages")
+    .insert(message)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WhatsAppMessage;
+}
+
+/**
+ * Best-effort status sync for messages already persisted at send time.
+ * Used when Meta echoes one of our own API sends (message_echoes) back to us:
+ * we never re-insert (provider_message_id is unique) - we only reflect "sent".
+ */
+export async function updateWhatsAppMessageStatus(id: UUID, status: string): Promise<void> {
+  try {
+    await DB()
+      .from("whatsapp_messages")
+      .update({ status })
+      .eq("id", id);
+  } catch {
+    // Best-effort - never crash the webhook handler on a status sync failure.
+  }
+}
+
+export async function getWhatsAppMessagesForConversation(
+  userId: UUID,
+  conversationId: UUID,
+  limit: number = 100
+): Promise<WhatsAppMessage[]> {
+  const { data, error } = await DB()
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+  if (error) throw error;
+  return (data || []) as WhatsAppMessage[];
+}
+
+export async function getWhatsAppPrompt(userId: UUID): Promise<WhatsAppPrompt | null> {
+  const { data, error } = await DB()
+    .from("whatsapp_prompts")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return null;
+  return data as WhatsAppPrompt | null;
+}
+
+export async function upsertWhatsAppPrompt(userId: UUID, prompt: string): Promise<WhatsAppPrompt> {
+  const { data, error } = await DB()
+    .from("whatsapp_prompts")
+    .upsert(
+      { user_id: userId, prompt, updated_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    )
+    .select()
+    .single();
+  if (error) throw error;
+  return data as WhatsAppPrompt;
+}
+
+export async function resetWhatsAppSessions(userId: UUID): Promise<boolean> {
+  const { error } = await DB()
+    .from("whatsapp_conversations")
+    .update({ typebot_session_id: null, updated_at: new Date().toISOString() })
+    .eq("user_id", userId);
+  if (error) return false;
+  return true;
+}
+
+export async function deleteWhatsAppConversation(userId: UUID, conversationId: UUID): Promise<boolean> {
+  const { data, error } = await DB()
+    .from("whatsapp_conversations")
+    .delete()
+    .eq("id", conversationId)
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
+  if (error) return false;
+  return Boolean(data);
 }

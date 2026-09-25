@@ -16,6 +16,7 @@ import approvalRoutes from "./routes/approvals";
 import followupRoutes from "./routes/followups";
 import cronRoutes from "./routes/cron";
 import emailRoutes from "./routes/emails";
+import whatsappRoutes from "./routes/whatsapp";
 
 const app = express();
 const PORT = process.env.BACKEND_PORT || 4000;
@@ -35,6 +36,11 @@ app.use(cors({
   },
   credentials: true,
 }));
+
+// Meta webhook needs the EXACT raw body for X-Hub-Signature-256 verification.
+// This must be registered before the global express.json parser so the body
+// is not consumed/re-parsed. Body is limited to 10mb like the rest of the app.
+app.use("/api/whatsapp/webhook", express.raw({ type: "*/*", limit: "10mb" }));
 app.use(express.json({ limit: "10mb" }));
 
 // Security headers
@@ -69,6 +75,7 @@ app.use("/api/analytics", analyticsRoutes);
 app.use("/api/approvals", approvalRoutes);
 app.use("/api/followups", followupRoutes);
 app.use("/api/emails", emailRoutes);
+app.use("/api/whatsapp", whatsappRoutes);
 app.use("/api/v1/run-agent-77a2", cronRoutes);
 
 app.get("/api/health", (_req, res) => {
@@ -245,6 +252,7 @@ if (process.env.VERCEL !== "1") {
     console.log(`Supabase:   ${process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
     console.log(`Google:     ${process.env.GOOGLE_CLIENT_ID?.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
     console.log(`Gemini:     ${process.env.GEMINI_API_KEY?.includes("placeholder") ? "PLACEHOLDER (add real key)" : "configured"}`);
+    console.log(`WhatsApp:   ${!process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_APP_SECRET.includes("placeholder") ? "PLACEHOLDER (add real keys)" : "configured"}`);
     
     // Validate Gemini API key format
     const geminiKey = process.env.GEMINI_API_KEY || "";

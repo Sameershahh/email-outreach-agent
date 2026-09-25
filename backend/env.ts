@@ -10,6 +10,7 @@ export interface EnvStatus {
   ai: { configured: boolean; missing: string[] };
   app: { configured: boolean; missing: string[] };
   groq: { configured: boolean; missing: string[] };
+  whatsapp: { configured: boolean; missing: string[] };
 }
 
 export function checkEnvGroup(variables: Record<string, string | undefined>): {
@@ -53,6 +54,13 @@ export function getEnvStatus(): EnvStatus {
     }),
     groq: checkEnvGroup({
       GROQ_API_KEY: process.env.GROQ_API_KEY,
+    }),
+    whatsapp: checkEnvGroup({
+      WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+      WHATSAPP_APP_SECRET: process.env.WHATSAPP_APP_SECRET,
+      WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN,
+      WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+      WHATSAPP_BUSINESS_ACCOUNT_ID: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID,
     }),
   };
 }
@@ -125,5 +133,44 @@ export function getGroqEnv() {
   return {
     apiKey: apiKey || "",
     isConfigured: Boolean(apiKey && apiKey.trim().length > 0),
+  };
+}
+
+/**
+ * WhatsApp Bot (Phase 1) configuration.
+ * Secrets stay server-side only and are never exposed to the frontend.
+ */
+export function getWhatsAppEnv() {
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || "";
+  const appSecret = process.env.WHATSAPP_APP_SECRET || "";
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || "";
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
+  const businessAccountId = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || "";
+  const typebotApiUrl = (process.env.TYPEBOT_API_URL || "").replace(/\/+$/, "");
+  const typebotId = process.env.TYPEBOT_TYPEBOT_ID || "";
+  const typebotStartRef = process.env.TYPEBOT_START_REF || "";
+  // Accept both common variable names for the Typebot API token.
+  const typebotApiToken = process.env.TYPEBOT_API_TOKEN || process.env.TYPEBOT_API_KEY || "";
+  // Public webhook callback URL. For local testing this is a Cloudflare quick
+  // tunnel URL; on a free Cloudflare Worker (or a deployed backend) it is that
+  // public URL you paste into Meta's webhook configuration.
+  const callbackUrl = (process.env.WHATSAPP_CALLBACK_URL || process.env.CLOUDFLARE_WEBHOOK_URL || "")
+    .replace(/\/+$/, "");
+
+  return {
+    accessToken,
+    appSecret,
+    verifyToken,
+    phoneNumberId,
+    businessAccountId,
+    typebotApiUrl,
+    typebotId,
+    typebotStartRef,
+    typebotApiToken,
+    callbackUrl,
+    isSendConfigured: Boolean(accessToken && phoneNumberId),
+    isWebhookConfigured: Boolean(appSecret && verifyToken),
+    isTypebotConfigured: Boolean(typebotApiUrl && typebotId),
+    isConfigured: Boolean(accessToken && appSecret && verifyToken && phoneNumberId && businessAccountId),
   };
 }

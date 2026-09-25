@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedPaths = ["/dashboard", "/email-agent", "/follow-up-agent", "/settings"];
+const protectedPaths = ["/dashboard", "/email-agent", "/follow-up-agent", "/whatsapp-bot", "/settings"];
 const authPaths = ["/login"];
 
 export function middleware(request: NextRequest) {
@@ -24,5 +24,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/email-agent/:path*", "/follow-up-agent/:path*", "/settings/:path*", "/login"],
+  matcher: ["/dashboard/:path*", "/email-agent/:path*", "/follow-up-agent/:path*", "/whatsapp-bot/:path*", "/settings/:path*", "/login"],
 };

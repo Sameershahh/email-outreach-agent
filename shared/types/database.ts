@@ -286,3 +286,61 @@ export interface Setting {
   value: Record<string, unknown>;
   updated_at: string;
 }
+
+// =============================================================================
+// WhatsApp Bot (Phase 1) - isolated from email outreach
+// =============================================================================
+export type WhatsAppDirection = "inbound" | "outbound";
+export type WhatsAppSenderType = "customer" | "ai" | "human" | "system";
+export type WhatsAppConversationStatus = "active" | "archived";
+
+export interface WhatsAppSettings {
+  id: UUID;
+  user_id: UUID;
+  phone_number_id: string | null;
+  business_account_id: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppPrompt {
+  id: UUID;
+  user_id: UUID;
+  prompt: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppConversation {
+  id: UUID;
+  user_id: UUID;
+  wa_id: string;
+  contact_name: string | null;
+  contact_avatar: string | null;
+  human_handoff: boolean;
+  /** Last time a human agent replied from the mobile WhatsApp Business App (Coexistence). */
+  last_human_reply_at: string | null;
+  status: WhatsAppConversationStatus;
+  last_message: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+  typebot_session_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppMessage {
+  id: UUID;
+  conversation_id: UUID;
+  user_id: UUID;
+  provider_message_id: string | null;
+  direction: WhatsAppDirection;
+  sender_type: WhatsAppSenderType;
+  message_type: string;
+  body: string | null;
+  status: string;
+  message_timestamp: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}

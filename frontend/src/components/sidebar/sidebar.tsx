@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Mail, Clock, Settings, LogOut, User } from "lucide-react";
+import { LayoutDashboard, Mail, Clock, Settings, LogOut, User, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/client/cn";
 import { apiFetch } from "@/lib/api";
 
@@ -10,6 +10,7 @@ const navItems = [
   { id: "dashboard", name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { id: "email-agent", name: "Email Agent", href: "/email-agent", icon: Mail },
   { id: "follow-up-agent", name: "Email Follow-up Agent", href: "/follow-up-agent", icon: Clock },
+  { id: "whatsapp-bot", name: "WhatsApp Bot", href: "/whatsapp-bot", icon: MessageCircle },
 ];
 
 export function Sidebar() {
