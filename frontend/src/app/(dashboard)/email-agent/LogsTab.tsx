@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Clock, Mail, CheckCircle, XCircle, RotateCcw, Eye, X, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
 interface EmailLog {
   id: string;
@@ -126,7 +127,7 @@ export default function LogsTab({ accountId, onCountChange }: Props) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name, email, or subject..."
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 transition"
+              className="w-full pl-8 pr-3 py-1.5 bg-white/[0.03] border border-white/10 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500/50 transition"
             />
             {searchQuery && (
               <button
@@ -149,9 +150,9 @@ export default function LogsTab({ accountId, onCountChange }: Props) {
         </div>
       </div>
 
-      {loading ? (
-        <div className="text-center py-8 text-slate-400 text-sm">Loading...</div>
-      ) : emails.length === 0 ? (
+{loading ? (
+          <TableSkeleton rows={4} cols={4} />
+        ) : emails.length === 0 ? (
         <div className="text-center py-8 text-slate-500 text-sm">
           <Mail className="w-8 h-8 mx-auto mb-2 opacity-50" />
           No emails sent yet.
@@ -163,28 +164,28 @@ export default function LogsTab({ accountId, onCountChange }: Props) {
           <div className="mt-3">
             <button
               onClick={() => setSearchQuery("")}
-              className="px-3 py-1.5 text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition"
+              className="px-3 py-1.5 text-xs text-slate-300 bg-white/[0.05] hover:bg-white/10 border border-white/10 rounded-lg transition"
             >
               Clear Search
             </button>
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto border border-slate-700 rounded-lg">
+        <div className="overflow-x-auto border border-white/10 rounded-xl">
           <table className="w-full text-xs">
             <thead>
-              <tr className="bg-slate-800">
-                <th className="px-3 py-2 text-left text-slate-400 font-medium">Recipient Name</th>
-                <th className="px-3 py-2 text-left text-slate-400 font-medium">Email</th>
-                <th className="px-3 py-2 text-left text-slate-400 font-medium">Subject</th>
-                <th className="px-3 py-2 text-left text-slate-400 font-medium">Status</th>
-                <th className="px-3 py-2 text-left text-slate-400 font-medium">Sent At</th>
-                <th className="px-3 py-2 text-right text-slate-400 font-medium">Actions</th>
+              <tr className="bg-white/[0.04]">
+                <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Recipient Name</th>
+                <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Email</th>
+                <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Subject</th>
+                <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Status</th>
+                <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Sent At</th>
+                <th scope="col" className="px-3 py-2 text-right text-slate-400 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredEmails.map((email) => (
-                <tr key={email.id} className="border-t border-slate-700/50 hover:bg-slate-800/50">
+                <tr key={email.id} className="border-t border-white/5 hover:bg-white/[0.04]">
                   <td className="px-3 py-2 text-white font-medium max-w-[180px] truncate">
                     {renderSafeValue(email.recipient_name) || "—"}
                   </td>
@@ -233,7 +234,10 @@ export default function LogsTab({ accountId, onCountChange }: Props) {
           onClick={() => setPreviewEmail(null)}
         >
           <div
-            className="bg-[#111827] border border-slate-700 rounded-xl w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Email preview"
+            className="glass-strong border border-white/10 rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl shadow-black/50"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700">
@@ -270,7 +274,7 @@ export default function LogsTab({ accountId, onCountChange }: Props) {
 
               <div className="border-t border-slate-700 pt-4">
                 <span className="text-xs text-slate-500 block mb-2">Body:</span>
-                <div className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-4 text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="glass rounded-xl p-4 text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
                   {renderSafeValue(previewEmail.body)}
                 </div>
               </div>

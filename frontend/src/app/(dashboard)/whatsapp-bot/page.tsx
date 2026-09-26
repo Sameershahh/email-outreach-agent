@@ -1,11 +1,18 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { MessageCircle, RefreshCw, PlugZap, Bot, Cpu, MessagesSquare, FileText } from "lucide-react";
+import { MessageCircle, RefreshCw, PlugZap, Bot, MessagesSquare, FileText, Copy } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { toast } from "sonner";
+import { cn } from "@/lib/client/cn";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { StatCard } from "@/components/ui/StatCard";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ConversationList, WhatsAppConversation } from "./ConversationList";
 import { ConversationDetail } from "./ConversationDetail";
 import { PromptTab } from "./PromptTab";
+import { TableSkeleton, Skeleton } from "@/components/ui/Skeleton";
 
 export interface WhatsAppSettingsStatus {
   configured: boolean;
@@ -34,7 +41,7 @@ interface SettingsResponse {
   messages?: number;
 }
 
-export default function WhatsAppBotPage() {
+export default function WhatsAppAgentPage() {
   const [settings, setSettings] = useState<WhatsAppSettingsStatus | null>(null);
   const [conversations, setConversations] = useState<WhatsAppConversation[]>([]);
   // Deep-link support: /whatsapp-bot?conversation=<id> opens a specific chat
@@ -117,56 +124,75 @@ export default function WhatsAppBotPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white">WhatsApp Bot</h1>
-          <p className="text-slate-400 mt-1">AI-powered WhatsApp conversations with human handoff</p>
-        </div>
-        <button
-          onClick={refresh}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
-        >
-          <RefreshCw className="w-4 h-4" /> Refresh
-        </button>
-      </div>
+      <PageHeader
+        title="WhatsApp Agent"
+        subtitle="AI-powered WhatsApp conversations with human handoff"
+        icon={MessageCircle}
+        actions={
+          <Button onClick={refresh} variant="secondary">
+            <RefreshCw className="w-4 h-4" /> Refresh
+          </Button>
+        }
+      />
 
       {settings && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <StatusCard
-            icon={<MessageCircle className="w-5 h-5" />}
+        <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4", selectedId ? "hidden lg:grid" : "")}>
+          <StatCard
             label="Connection"
-            ok={settings.configured || settings.webhookConfigured || settings.sendConfigured}
-            detail={settings.status}
+            value={settings.configured ? "Connected" : "Disconnected"}
+            sub={settings.status}
+            icon={MessageCircle}
+            tone={settings.configured ? "emerald" : "amber"}
+            delay={0}
           />
-          <StatusCard
-            icon={<PlugZap className="w-5 h-5" />}
+          <StatCard
             label="Meta Webhook"
-            ok={settings.webhookConfigured && settings.sendConfigured}
-            detail={
-              settings.phoneNumberId ? `Phone ID ${settings.phoneNumberId}` : "Set env vars to connect"
-            }
+            value={settings.webhookConfigured && settings.sendConfigured ? "Active" : "Setup"}
+            sub={settings.phoneNumberId ? `Phone ID ${settings.phoneNumberId}` : "Set env vars to connect"}
+            icon={PlugZap}
+            tone={settings.webhookConfigured && settings.sendConfigured ? "blue" : "slate"}
+            delay={0.05}
           />
-          <StatusCard
-            icon={<Bot className="w-5 h-5" />}
+          <StatCard
             label="Typebot AI"
-            ok={settings.typebotConfigured}
-            detail={settings.typebotConfigured ? "AI engine ready" : "Set Typebot env vars"}
+            value={settings.typebotConfigured ? "Ready" : "Not set"}
+            sub={settings.typebotConfigured ? "AI engine ready" : "Set Typebot env vars"}
+            icon={Bot}
+            tone={settings.typebotConfigured ? "violet" : "slate"}
+            delay={0.1}
           />
         </div>
       )}
 
       {settings?.callbackUrl && (
-        <div className="bg-[#111827] border border-slate-800 rounded-xl p-4 text-sm">
-          <p className="text-xs text-slate-500 mb-1">
-            Paste this in Meta → WhatsApp → Configuration (Callback URL):
-          </p>
-          <code className="text-blue-400 bg-slate-900 border border-slate-800 rounded px-2 py-1 inline-block break-all">
+        <div
+          className={cn(
+            "glass rounded-2xl p-5 relative overflow-hidden",
+            selectedId ? "hidden lg:block" : ""
+          )}
+        >
+          <span className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-blue-500 via-violet-500 to-cyan-400" />
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-xs text-slate-400 mb-1.5">
+              Paste this in Meta → WhatsApp → Configuration (Callback URL):
+            </p>
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(settings.callbackUrl);
+                toast.success("Callback URL copied");
+              }}
+              className="shrink-0 flex items-center gap-1.5 text-xs text-slate-400 hover:text-white hover:bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 transition-colors"
+            >
+              <Copy className="w-3 h-3" /> Copy
+            </button>
+          </div>
+          <code className="text-blue-300 bg-white/[0.03] border border-white/10 rounded-lg px-2.5 py-1.5 inline-block break-all font-mono text-sm mt-1.5">
             {settings.callbackUrl}
           </code>
         </div>
       )}
 
-      <div className="flex items-center gap-1 border-b border-slate-800">
+      <div className="flex items-center gap-1 w-fit glass rounded-xl p-1">
         <TabButton
           active={activeTab === "conversations"}
           onClick={() => setActiveTab("conversations")}
@@ -184,20 +210,42 @@ export default function WhatsAppBotPage() {
       {activeTab === "prompt" ? (
         <PromptTab />
       ) : loading ? (
-        <div className="text-center py-12 text-slate-400">Loading...</div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <ConversationList
-            conversations={conversations}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-          />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+          <div className="lg:col-span-1">
+            <TableSkeleton rows={4} cols={1} />
+          </div>
           <div className="lg:col-span-2">
+            <div className="glass rounded-2xl p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="w-10 h-10 rounded-full" />
+                <div className="flex-1">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-24 mt-2" />
+                </div>
+              </div>
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-14 w-3/4 ml-auto" />
+              <Skeleton className="h-14 w-1/2" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
+          <div className={cn("lg:col-span-1", selectedId ? "hidden lg:block" : "block")}>
+            <ConversationList
+              conversations={conversations}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+            />
+          </div>
+          <div className={cn("lg:col-span-2", selectedId ? "block" : "hidden lg:block")}>
             {selectedId ? (
               <ConversationDetail
                 conversationId={selectedId}
                 onConversationUpdated={refresh}
                 onDeleted={handleConversationDeleted}
+                onBack={() => setSelectedId(null)}
                 key={selectedId}
               />
             ) : (
@@ -224,11 +272,12 @@ function TabButton({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+      className={cn(
+        "flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all",
         active
-          ? "border-blue-500 text-white"
-          : "border-transparent text-slate-400 hover:text-slate-200"
-      }`}
+          ? "bg-gradient-to-r from-blue-600/30 to-violet-600/25 text-white border border-white/10 shadow-lg shadow-blue-600/10"
+          : "text-slate-400 hover:text-white hover:bg-white/5"
+      )}
     >
       {icon}
       {label}
@@ -236,42 +285,12 @@ function TabButton({
   );
 }
 
-function StatusCard({
-  icon,
-  label,
-  ok,
-  detail,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  ok: boolean;
-  detail: string;
-}) {
-  return (
-    <div className="bg-[#111827] border border-slate-800 rounded-xl p-4 flex items-center gap-4">
-      <div
-        className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-          ok ? "bg-green-500/10 text-green-400" : "bg-slate-800 text-slate-400"
-        }`}
-      >
-        {icon}
-      </div>
-      <div>
-        <p className="text-xs text-slate-500">{label}</p>
-        <p className={`text-sm font-medium ${ok ? "text-white" : "text-slate-400"}`}>{detail}</p>
-      </div>
-    </div>
-  );
-}
-
 function EmptyDetail() {
   return (
-    <div className="bg-[#111827] border border-slate-800 rounded-xl p-12 text-center">
-      <Cpu className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-      <p className="text-slate-400">No conversations yet.</p>
-      <p className="text-slate-500 text-sm mt-1">
-        When a customer messages your connected WhatsApp number, it will appear here.
-      </p>
-    </div>
+    <EmptyState
+      icon={MessagesSquare}
+      title="No conversations yet"
+      description="When a customer messages your connected WhatsApp number, it will appear here."
+    />
   );
 }

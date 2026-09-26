@@ -1,7 +1,9 @@
 "use client";
 
 import { MessageCircle, User, Bot, Shield } from "lucide-react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/client/cn";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export interface WhatsAppConversation {
   id: string;
@@ -38,36 +40,54 @@ export function ConversationList({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-white">Conversations</h2>
-        <span className="text-xs text-slate-500">
-          {conversations.length} total · {conversations.filter((c) => c.human_handoff).length} on handoff
+    <div className="glass rounded-2xl overflow-hidden flex flex-col min-h-[320px]">
+      <div className="px-4 py-3.5 border-b border-white/5 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-400/20 flex items-center justify-center">
+            <MessageCircle className="w-4 h-4 text-blue-300" />
+          </div>
+          <h2 className="text-sm font-semibold text-white">Conversations</h2>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          {conversations.length} total ·{" "}
+          <span className="text-yellow-400/80">
+            {conversations.filter((c) => c.human_handoff).length} on handoff
+          </span>
         </span>
       </div>
 
-      <div className="max-h-[70vh] overflow-y-auto">
+      <div className="max-h-[70vh] overflow-y-auto flex-1">
         {conversations.length === 0 ? (
-          <div className="py-10 text-center text-slate-500 text-sm px-6">
-            <MessageCircle className="w-8 h-8 text-slate-700 mx-auto mb-2" />
-            No conversations
-          </div>
+          <EmptyState
+            icon={MessageCircle}
+            title="No conversations"
+            description="Messages sent to your connected WhatsApp number will show up here."
+            className="border-0 rounded-none min-h-[300px]"
+          />
         ) : (
-          conversations.map((conv) => {
+          conversations.map((conv, i) => {
             const active = conv.id === selectedId;
             return (
-              <button
+              <motion.button
                 key={conv.id}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.28, delay: Math.min(i * 0.04, 0.4), ease: "easeOut" }}
                 onClick={() => onSelect(conv.id)}
                 className={cn(
-                  "w-full text-left px-4 py-3 border-b border-slate-800/60 transition-colors flex items-start gap-3",
-                  active ? "bg-blue-600/10" : "hover:bg-slate-800/30"
+                  "w-full text-left px-4 py-3 border-b border-white/5 transition-colors flex items-start gap-3 relative",
+                  active ? "bg-gradient-to-r from-blue-600/20 to-violet-600/10" : "hover:bg-white/[0.04]"
                 )}
               >
+                {active && (
+                  <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-500 to-violet-500" />
+                )}
                 <div
                   className={cn(
-                    "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                    conv.human_handoff ? "bg-yellow-500/10 text-yellow-400" : "bg-blue-600/15 text-blue-400"
+                    "relative w-10 h-10 rounded-full flex items-center justify-center shrink-0 border",
+                    conv.human_handoff
+                      ? "bg-amber-500/10 text-amber-400 border-amber-400/20"
+                      : "bg-blue-600/15 text-blue-400 border-blue-400/20"
                   )}
                 >
                   {conv.human_handoff ? <Shield className="w-5 h-5" /> : <User className="w-5 h-5" />}
@@ -78,7 +98,7 @@ export function ConversationList({
                       {conv.contact_name || conv.wa_id}
                     </p>
                     {conv.unread_count > 0 && (
-                      <span className="shrink-0 bg-blue-500 text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5">
+                      <span className="shrink-0 bg-gradient-to-r from-blue-500 to-violet-500 text-white text-[10px] font-semibold rounded-full px-2 py-0.5 shadow-lg shadow-blue-600/30">
                         {conv.unread_count}
                       </span>
                     )}
@@ -89,13 +109,13 @@ export function ConversationList({
                   <div className="flex items-center justify-between mt-1">
                     <span className="text-[10px] text-slate-500">{formatTime(conv.last_message_at)}</span>
                     {conv.human_handoff && (
-                      <span className="text-[10px] text-yellow-400 flex items-center gap-1">
+                      <span className="text-[10px] text-amber-400 flex items-center gap-1">
                         <Bot className="w-3 h-3" /> Human
                       </span>
                     )}
                   </div>
                 </div>
-              </button>
+              </motion.button>
             );
           })
         )}

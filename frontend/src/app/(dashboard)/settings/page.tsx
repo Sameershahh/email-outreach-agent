@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Mail, Trash2, CheckCircle, AlertCircle, X } from "lucide-react";
+import { Mail, Trash2, CheckCircle, AlertCircle, X, Settings } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 interface GmailAccount {
   id: string;
@@ -40,8 +45,9 @@ export default function SettingsPage() {
       await apiFetch(`/api/gmail/accounts?id=${deleteTarget.id}`, { method: "DELETE" });
       setAccounts((prev) => prev.filter((a) => a.id !== deleteTarget.id));
       setDeleteTarget(null);
+      toast.success("Account disconnected");
     } catch {
-      alert("Failed to delete account");
+      toast.error("Failed to disconnect account");
     } finally {
       setDeleting(false);
     }
@@ -49,33 +55,42 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Profile</h1>
-        <p className="text-slate-400 mt-1">Manage connected Gmail accounts</p>
-      </div>
+      <PageHeader
+        title="Profile"
+        subtitle="Manage connected Gmail accounts"
+        icon={Settings}
+      />
 
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-6">
+      <div className="glass rounded-2xl p-6">
         <h2 className="text-sm font-semibold text-white mb-4">Connected Gmail Accounts</h2>
 
         {loading ? (
-          <div className="text-center py-8 text-slate-400 text-sm">Loading...</div>
-        ) : accounts.length === 0 ? (
-          <div className="text-center py-8">
-            <Mail className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-            <p className="text-slate-400 text-sm">No Gmail accounts connected.</p>
+          <div className="space-y-3">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
           </div>
+        ) : accounts.length === 0 ? (
+          <EmptyState
+            icon={Mail}
+            title="No Gmail accounts connected"
+            description="Connect an account from the Email Agent page to get started."
+          />
         ) : (
           <div className="space-y-3">
             {accounts.map((account) => (
               <div
                 key={account.id}
-                className="flex items-center justify-between p-4 bg-slate-800/50 border border-slate-700 rounded-lg"
+                className="flex items-center justify-between p-4 glass rounded-xl hover:border-white/20 transition-colors"
               >
                 <div className="flex items-center gap-3">
                   {account.status === "connected" ? (
-                    <CheckCircle className="w-4 h-4 text-green-400" />
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-400/20 flex items-center justify-center">
+                      <CheckCircle className="w-4 h-4 text-emerald-300" />
+                    </div>
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-yellow-400" />
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-400/20 flex items-center justify-center">
+                      <AlertCircle className="w-4 h-4 text-amber-300" />
+                    </div>
                   )}
                   <div>
                     <p className="text-sm text-white font-medium">{account.email}</p>
@@ -84,7 +99,7 @@ export default function SettingsPage() {
                 </div>
                 <button
                   onClick={() => setDeleteTarget(account)}
-                  className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg transition"
+                  className="p-2 text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition"
                   title="Disconnect account"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -102,7 +117,10 @@ export default function SettingsPage() {
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
-            className="bg-[#111827] border border-slate-700 rounded-xl w-full max-w-md p-6 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Disconnect Gmail Account"
+            className="glass-strong rounded-2xl w-full max-w-md p-6 shadow-2xl shadow-black/50 border border-white/10"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -121,20 +139,12 @@ export default function SettingsPage() {
               This will permanently delete all campaigns, assets, sent emails, and queue items for this account. Leads will be preserved.
             </p>
             <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                disabled={deleting}
-                className="px-4 py-2 text-sm text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition disabled:opacity-50"
-              >
+              <Button variant="secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>
                 Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-                className="px-4 py-2 text-sm text-white bg-red-600 hover:bg-red-700 rounded-lg transition disabled:opacity-50"
-              >
-                {deleting ? "Deleting..." : "OK, Delete"}
-              </button>
+              </Button>
+              <Button variant="danger" onClick={handleConfirmDelete} loading={deleting}>
+                OK, Delete
+              </Button>
             </div>
           </div>
         </div>

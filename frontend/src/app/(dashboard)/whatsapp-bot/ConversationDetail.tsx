@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Bot, Paperclip, Send, Shield, Sparkles, User, Loader2, Trash2 } from "lucide-react";
+import { Bot, Paperclip, Send, Shield, Sparkles, User, Loader2, Trash2, ArrowLeft } from "lucide-react";
 import { apiBase, apiFetch, apiFetchHeaders } from "@/lib/api";
+import { toast } from "sonner";
 import { cn } from "@/lib/client/cn";
+import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import type { WhatsAppConversation } from "./ConversationList";
 
 export interface WhatsAppMessage {
@@ -166,10 +169,12 @@ export function ConversationDetail({
   conversationId,
   onConversationUpdated,
   onDeleted,
+  onBack,
 }: {
   conversationId: string;
   onConversationUpdated: () => void;
   onDeleted: (id: string) => void;
+  onBack?: () => void;
 }) {
   const [conversation, setConversation] = useState<WhatsAppConversation | null>(null);
   const [messages, setMessages] = useState<WhatsAppMessage[]>([]);
@@ -218,6 +223,7 @@ export function ConversationDetail({
       });
       await fetchDetail();
       onConversationUpdated();
+      toast.success(!conversation.human_handoff ? "Human takeover enabled" : "AI is handling this chat");
     } catch {
       setError("Failed to update handoff");
     }
@@ -238,8 +244,10 @@ export function ConversationDetail({
       setDraft("");
       await fetchDetail();
       onConversationUpdated();
+      toast.success("Message sent");
     } catch (err: any) {
       setError(err?.message || "Failed to send");
+      toast.error("Send failed", { description: err?.message || "Could not send the message" });
     } finally {
       setSending(false);
     }
@@ -272,8 +280,10 @@ export function ConversationDetail({
       setDraft("");
       await fetchDetail();
       onConversationUpdated();
+      toast.success("Media sent");
     } catch (err: any) {
       setError(err?.message || "Failed to send media");
+      toast.error("Upload failed", { description: err?.message || "Could not send the media" });
     } finally {
       setSendingMedia(false);
       if (input) input.value = "";
@@ -293,6 +303,7 @@ export function ConversationDetail({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete conversation");
       onDeleted(conversationId);
+      toast.success("Conversation deleted");
     } catch (err: any) {
       setError(err?.message || "Failed to delete conversation");
       setDeleting(false);
@@ -301,31 +312,53 @@ export function ConversationDetail({
 
   if (loading) {
     return (
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-12 text-center text-slate-400">
-        Loading...
+      <div className="glass rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <Skeleton className="w-10 h-10 rounded-full" />
+          <div className="flex-1">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-28 mt-2" />
+          </div>
+        </div>
+        <div className="h-[45vh] space-y-3 flex flex-col justify-end">
+          <Skeleton className="h-14 w-2/3" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-14 w-3/4 ml-auto" />
+          <Skeleton className="h-14 w-1/2 ml-auto" />
+        </div>
+        <Skeleton className="h-12 w-full" />
       </div>
     );
   }
 
   if (error && !conversation) {
     return (
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-12 text-center text-slate-400">
-        {error}
-      </div>
+      <div className="glass rounded-2xl p-12 text-center text-rose-300">{error}</div>
     );
   }
 
   return (
-    <div className="bg-[#111827] border border-slate-800 rounded-xl flex flex-col h-[70vh] overflow-hidden">
+    <div className="glass rounded-2xl flex flex-col h-[calc(100dvh-12rem)] lg:h-[70vh] overflow-hidden">
+      {onBack && (
+        <div className="lg:hidden px-4 pt-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 text-sm font-medium text-slate-300 hover:text-white"
+          >
+            <ArrowLeft className="w-4 h-4" /> Conversations
+          </button>
+        </div>
+      )}
       {conversation && (
-        <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-white/5 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-3">
             <div
               className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center",
+                "relative w-9 h-9 rounded-full flex items-center justify-center border",
                 conversation.human_handoff
-                  ? "bg-yellow-500/10 text-yellow-400"
-                  : "bg-blue-600/15 text-blue-400"
+                  ? "bg-amber-500/10 text-amber-400 border-amber-400/20"
+                  : "bg-blue-600/15 text-blue-400 border-blue-400/20"
               )}
             >
               <User className="w-4 h-4" />
@@ -379,14 +412,14 @@ export function ConversationDetail({
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         {messages.length === 0 ? (
           <div className="text-center py-12 text-slate-500 text-sm">
-            No messages in this conversation yet.
+            No messages in this conversation yet. Send one to get started.
           </div>
         ) : (
           messages.map((msg) => <MessageBubble key={msg.id} message={msg} />)
         )}
       </div>
 
-      <form onSubmit={handleSend} className="p-4 border-t border-slate-800 flex items-center gap-2">
+      <form onSubmit={handleSend} className="p-3 px-4 border-t border-white/5 flex items-center gap-2 glass bg-transparent">
         <input
           ref={fileInputRef}
           type="file"
@@ -399,7 +432,7 @@ export function ConversationDetail({
           onClick={() => fileInputRef.current?.click()}
           disabled={sending || sendingMedia}
           title="Send image, video, audio or document"
-          className="shrink-0 w-10 h-10 flex items-center justify-center rounded-lg border border-slate-700 text-slate-400 hover:text-white hover:border-slate-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="shrink-0 w-10 h-10 flex items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:text-white hover:border-white/25 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {sendingMedia ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
         </button>
@@ -407,16 +440,15 @@ export function ConversationDetail({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={conversation?.human_handoff ? "Reply as human..." : "Send a manual message..."}
-          className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          className="flex-1 bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/40 transition-all"
         />
-        <button
+        <Button
           type="submit"
           disabled={sending || sendingMedia || !draft.trim()}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium"
         >
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           Send
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -426,12 +458,12 @@ function MessageBubble({ message }: { message: WhatsAppMessage }) {
   const isInbound = message.direction === "inbound";
 
   const bubbleClass = cn(
-    "max-w-[75%] px-3 py-2 rounded-2xl text-sm break-words",
+    "max-w-[78%] px-3.5 py-2.5 rounded-2xl text-sm break-words border",
     isInbound
-      ? "bg-slate-800 text-slate-200 rounded-bl-sm"
+      ? "bg-white/[0.07] text-slate-200 border-white/5 rounded-bl-sm"
       : message.sender_type === "human"
-        ? "bg-green-700/40 text-green-100 rounded-br-sm"
-        : "bg-blue-600/40 text-blue-50 rounded-br-sm"
+        ? "bg-emerald-600/30 text-emerald-50 border-emerald-400/20 rounded-br-sm"
+        : "bg-gradient-to-br from-blue-600/50 to-violet-600/40 text-white border-blue-400/20 rounded-br-sm"
   );
 
   const authorIcon =

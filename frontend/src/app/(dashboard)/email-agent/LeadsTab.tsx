@@ -278,10 +278,10 @@ export default function LeadsTab({ accountId }: Props) {
       {Array.isArray(preview) && preview.length > 0 && (
         <div>
           <h4 className="text-sm font-medium text-slate-300 mb-2">Preview</h4>
-          <div className="overflow-x-auto max-h-40 border border-slate-700 rounded-lg">
+          <div className="overflow-x-auto max-h-40 border border-white/10 rounded-xl">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-slate-800">
+                <tr className="bg-white/[0.04]">
                   {Object.keys(preview[0]).map((key) => (
                     <th key={key} className="px-3 py-2 text-left text-slate-400 font-medium">
                       {key}
@@ -338,7 +338,7 @@ export default function LeadsTab({ accountId }: Props) {
       </div>
 
       {showFilters && (
-        <div className="flex flex-wrap gap-3 p-3 bg-slate-800/50 border border-slate-700 rounded-lg">
+        <div className="flex flex-wrap gap-3 p-3 glass rounded-xl">
           <div className="flex items-center gap-2">
             <Search className="w-3.5 h-3.5 text-slate-400" />
             <input
@@ -346,7 +346,7 @@ export default function LeadsTab({ accountId }: Props) {
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
               placeholder="Filter by role..."
-              className="px-2 py-1 bg-slate-900 border border-slate-700 rounded text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 w-36"
+              className="px-2 py-1 bg-white/[0.03] border border-white/10 rounded-lg text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40 w-36"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -356,7 +356,7 @@ export default function LeadsTab({ accountId }: Props) {
               value={filterJobType}
               onChange={(e) => setFilterJobType(e.target.value)}
               placeholder="Filter by job type..."
-              className="px-2 py-1 bg-slate-900 border border-slate-700 rounded text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 w-36"
+              className="px-2 py-1 bg-white/[0.03] border border-white/10 rounded-lg text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40 w-36"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -365,14 +365,14 @@ export default function LeadsTab({ accountId }: Props) {
               type="date"
               value={filterDateFrom}
               onChange={(e) => setFilterDateFrom(e.target.value)}
-              className="px-2 py-1 bg-slate-900 border border-slate-700 rounded text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="px-2 py-1 bg-white/[0.03] border border-white/10 rounded-lg text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
             />
             <span className="text-slate-500 text-xs">to</span>
             <input
               type="date"
               value={filterDateTo}
               onChange={(e) => setFilterDateTo(e.target.value)}
-              className="px-2 py-1 bg-slate-900 border border-slate-700 rounded text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="px-2 py-1 bg-white/[0.03] border border-white/10 rounded-lg text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
             />
           </div>
         </div>
@@ -385,36 +385,36 @@ export default function LeadsTab({ accountId }: Props) {
             No leads yet. Upload a CSV to get started.
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-96 border border-slate-700 rounded-lg">
+          <div className="overflow-x-auto max-h-96 border border-white/10 rounded-xl">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-slate-800 sticky top-0">
-                  <th className="px-3 py-2 text-left w-8">
+                <tr className="bg-[#10131f] sticky top-0">
+                  <th scope="col" className="px-3 py-2 text-left w-8">
                     <input
                       type="checkbox"
                       checked={selectedIds.size === filteredLeads.length && filteredLeads.length > 0}
                       onChange={toggleSelectAll}
-                      className="rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                      className="rounded border-white/15 bg-white/[0.06] text-blue-300 focus:ring-blue-500/40"
                     />
                   </th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Email</th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Name</th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Company</th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Role</th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Source</th>
-                  <th className="px-3 py-2 text-left text-slate-400 font-medium">Status</th>
-                  <th className="px-3 py-2 text-right text-slate-400 font-medium"></th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Email</th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Name</th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Company</th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Role</th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Source</th>
+                  <th scope="col" className="px-3 py-2 text-left text-slate-400 font-medium">Status</th>
+                  <th scope="col" className="px-3 py-2 text-right text-slate-400 font-medium"></th>
                 </tr>
               </thead>
               <tbody>
                 {filteredLeads.map((lead) => (
-                  <tr key={lead.id} className={`border-t border-slate-700/50 hover:bg-slate-800/50 ${selectedIds.has(lead.id) ? "bg-blue-500/5" : ""}`}>
+                  <tr key={lead.id} className={`border-t border-white/5 hover:bg-white/[0.04] ${selectedIds.has(lead.id) ? "bg-blue-500/5" : ""}`}>
                     <td className="px-3 py-2">
                       <input
                         type="checkbox"
                         checked={selectedIds.has(lead.id)}
                         onChange={() => toggleSelect(lead.id)}
-                        className="rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                        className="rounded border-white/15 bg-white/[0.06] text-blue-300 focus:ring-blue-500/40"
                       />
                     </td>
                     <td className="px-3 py-2 text-slate-300">{renderSafeValue(lead.email)}</td>

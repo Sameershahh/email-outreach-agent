@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { FileText, Plus, Trash2, CheckCircle, AlertCircle } from "lucide-react";
 import { apiFetch, apiBase } from "@/lib/api";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
 interface Asset {
   id: string;
@@ -156,19 +157,19 @@ export default function AssetsTab({ accountId }: Props) {
       )}
 
       {showForm && (
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4 space-y-3">
+        <div className="glass rounded-2xl p-4 space-y-3">
           <div className="flex items-center gap-2 mb-3">
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Asset name (e.g., Product Guidelines)"
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
             />
             <select
               value={assetType}
               onChange={(e) => setAssetType(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
             >
               <option value="context">Context / Summary</option>
               <option value="collateral">Sales Collateral</option>
@@ -182,7 +183,7 @@ export default function AssetsTab({ accountId }: Props) {
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Description or content for AI context..."
               rows={3}
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+              className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40 resize-none"
             />
           </div>
 
@@ -208,7 +209,7 @@ export default function AssetsTab({ accountId }: Props) {
             </div>
           ) : (
             <div className="flex items-center gap-3 my-2">
-              <label className="cursor-pointer px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded border border-slate-700 transition-colors">
+              <label className="cursor-pointer px-3 py-1.5 bg-white/[0.05] hover:bg-white/10 text-slate-200 text-xs font-medium rounded-lg border border-white/10 transition-colors">
                 Choose File
                 <input
                   type="file"
@@ -241,9 +242,9 @@ export default function AssetsTab({ accountId }: Props) {
         </div>
       )}
 
-      {loading ? (
-        <div className="text-center py-8 text-slate-400 text-sm">Loading...</div>
-      ) : assets.length === 0 ? (
+{loading ? (
+          <TableSkeleton rows={3} cols={2} />
+        ) : assets.length === 0 ? (
         <div className="text-center py-8 text-slate-500 text-sm">
           <FileText className="w-8 h-8 mx-auto mb-2 opacity-50" />
           No assets yet. Add context documents for AI email generation.
@@ -253,7 +254,7 @@ export default function AssetsTab({ accountId }: Props) {
           {assets.map((asset) => (
             <div
               key={asset.id}
-              className="flex items-center justify-between p-3 bg-slate-800/50 border border-slate-700/50 rounded-lg"
+              className="flex items-center justify-between p-3 glass rounded-xl"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <FileText className="w-4 h-4 text-slate-400 flex-shrink-0" />

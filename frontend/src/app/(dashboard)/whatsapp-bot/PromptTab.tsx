@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { FileText, Plus, Loader2, CheckCircle2, Replace, RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 interface PromptResponse {
   success?: boolean;
@@ -86,17 +88,27 @@ export function PromptTab() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-col">
+      <div className="glass rounded-2xl p-5 flex flex-col">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-white">Current prompt</h2>
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-violet-500/10 border border-violet-400/20 flex items-center justify-center">
+              <FileText className="w-4 h-4 text-violet-300" />
+            </div>
+            <h2 className="text-sm font-semibold text-white">Current prompt</h2>
+          </div>
           <span className="text-xs text-slate-500">
             {lines} line{lines === 1 ? "" : "s"}
           </span>
         </div>
         {loading ? (
-          <div className="text-center py-10 text-slate-400 text-sm">Loading...</div>
+          <div className="space-y-3" aria-hidden="true">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-4/6" />
+            <Skeleton className="h-32 w-full" />
+          </div>
         ) : current ? (
-          <pre className="flex-1 max-h-[50vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-lg p-4 text-xs text-slate-300 whitespace-pre-wrap break-words font-mono">
+          <pre className="flex-1 max-h-[50vh] overflow-y-auto bg-white/[0.03] border border-white/10 rounded-xl p-4 text-xs text-slate-300 whitespace-pre-wrap break-words font-mono">
             {current}
           </pre>
         ) : (
@@ -108,7 +120,7 @@ export function PromptTab() {
         )}
       </div>
 
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
+      <div className="glass rounded-2xl p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-white mb-1">Add to the prompt</h2>
           <p className="text-xs text-slate-500 mb-3">
@@ -120,16 +132,16 @@ export function PromptTab() {
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Type the instructions/rules to add for the bot..."
             rows={8}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
+            className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500/40 resize-y transition-all"
           />
         </div>
 
         {message && (
           <div
-            className={`px-3 py-2 rounded-lg text-xs border flex items-center gap-2 ${
+            className={`px-3 py-2 rounded-xl text-xs border flex items-center gap-2 ${
               message.type === "ok"
-                ? "bg-green-500/10 border-green-500/20 text-green-400"
-                : "bg-red-500/10 border-red-500/20 text-red-400"
+                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300"
+                : "bg-rose-500/10 border-rose-500/20 text-rose-300"
             }`}
           >
             {message.type === "ok" ? <CheckCircle2 className="w-3.5 h-3.5" /> : null}
@@ -138,44 +150,35 @@ export function PromptTab() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <Button
             onClick={() => save("append")}
             disabled={saving || !draft.trim()}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             Append & Save
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => save("replace")}
             disabled={saving || !draft.trim()}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-lg text-sm font-medium"
           >
             <Replace className="w-4 h-4" />
             Replace whole prompt
-          </button>
-          <button
-            onClick={fetchPrompt}
-            disabled={saving}
-            className="text-sm text-slate-400 hover:text-white disabled:opacity-50"
-          >
+          </Button>
+          <Button variant="ghost" size="sm" onClick={fetchPrompt} disabled={saving}>
             Reload
-          </button>
+          </Button>
         </div>
 
-        <div className="border-t border-slate-800 pt-4 flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-xs text-slate-500 leading-relaxed">
+        <div className="border-t border-white/5 pt-4 flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-xs text-slate-500 leading-relaxed flex-1">
             After you edit the flow in Typebot, press this so existing chats start using it on their next message.
             Chats also refresh automatically after ~30 minutes idle.
           </p>
-          <button
-            onClick={resetSessions}
-            disabled={resetting}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 rounded-lg text-sm font-medium"
-          >
+          <Button variant="secondary" onClick={resetSessions} disabled={resetting}>
             {resetting ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             Apply latest Typebot flow
-          </button>
+          </Button>
         </div>
       </div>
     </div>

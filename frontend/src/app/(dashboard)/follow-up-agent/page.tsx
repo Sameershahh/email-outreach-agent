@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react";
 import { Clock, Play, Pause, CheckCircle, XCircle, AlertCircle, Loader2, Mail, User, Building2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
 interface Followup {
   id: string;
@@ -31,12 +34,12 @@ const STATUS_ICONS: Record<string, typeof Clock> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  scheduled: "text-yellow-400",
-  processing: "text-blue-400",
-  sent: "text-green-400",
+  scheduled: "text-amber-300",
+  processing: "text-blue-300",
+  sent: "text-emerald-300",
   skipped_replied: "text-slate-400",
   cancelled: "text-slate-400",
-  failed: "text-red-400",
+  failed: "text-rose-300",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -70,94 +73,109 @@ export default function FollowUpAgentPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Email Follow-up Agent</h1>
-        <p className="text-slate-400 mt-1">Manage follow-up sequences and reply detection</p>
-      </div>
+      <PageHeader
+        title="Email Follow-up Agent"
+        subtitle="Manage follow-up sequences and reply detection"
+        icon={Clock}
+      />
 
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">Follow-up Rules</h2>
-        <div className="space-y-3 text-sm text-slate-400">
-          <div className="flex items-center gap-3">
-            <Clock className="w-4 h-4 text-yellow-400" />
-            <span>Day 0: Initial Email</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Clock className="w-4 h-4 text-yellow-400" />
-            <span>Day 4: Follow-up #1</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Clock className="w-4 h-4 text-yellow-400" />
-            <span>Day 9: Follow-up #2</span>
-          </div>
+      <div className="glass rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-600/10 via-transparent to-blue-600/10 pointer-events-none" />
+        <h2 className="text-lg font-semibold text-white mb-4 relative">Follow-up Rules</h2>
+        <div className="space-y-0 relative">
+          {[
+            { day: "Day 0", label: "Initial Email", accent: "from-blue-500 to-indigo-500" },
+            { day: "Day 4", label: "Follow-up #1", accent: "from-violet-500 to-purple-500" },
+            { day: "Day 9", label: "Follow-up #2", accent: "from-fuchsia-500 to-pink-500" },
+          ].map((rule, i) => (
+            <div key={rule.label} className="flex items-center gap-4 relative pb-4 last:pb-0">
+              {i < 2 && (
+                <div className="absolute left-[7px] top-5 bottom-0 w-px bg-gradient-to-b from-white/15 to-white/5" />
+              )}
+              <div className={`w-4 h-4 rounded-full bg-gradient-to-br ${rule.accent} ring-4 ring-white/5 shrink-0 relative z-10`} />
+              <div className="flex items-baseline gap-3">
+                <span className="text-xs font-medium text-slate-500 w-14">{rule.day}</span>
+                <span className="text-sm text-slate-200">{rule.label}</span>
+              </div>
+            </div>
+          ))}
         </div>
-        <p className="text-xs text-slate-500 mt-4">Follow-ups automatically stop when a lead replies.</p>
+        <p className="text-xs text-slate-500 mt-4 pt-4 border-t border-white/5">
+          Follow-ups automatically stop when a lead replies.
+        </p>
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-red-400" />
-          <p className="text-red-400 text-sm">{error}</p>
+        <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-4 flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-rose-300" />
+          <p className="text-rose-300 text-sm">{error}</p>
         </div>
       )}
 
       <div>
         <h2 className="text-lg font-semibold text-white mb-4">Follow-up Queue</h2>
         {loading ? (
-          <div className="text-center py-12 text-slate-400">Loading...</div>
+          <TableSkeleton rows={5} cols={4} />
         ) : followups.length === 0 ? (
-          <div className="text-center py-12 bg-[#111827] border border-slate-800 rounded-xl">
-            <Clock className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-slate-400">No follow-ups scheduled yet.</p>
-          </div>
+          <EmptyState
+            icon={Clock}
+            title="No follow-ups scheduled yet"
+            description="Follow-ups are created automatically when campaigns send to leads."
+          />
         ) : (
-          <div className="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden">
+          <div className="glass rounded-2xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-800 text-left">
-                  <th className="px-4 py-3 text-slate-400 font-medium">Lead</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Campaign</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Gmail Account</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Rule</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Scheduled</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Status</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Sent At</th>
-                  <th className="px-4 py-3 text-slate-400 font-medium">Failure Reason</th>
+                <tr className="bg-white/[0.04] text-left">
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Lead</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Campaign</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Gmail Account</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Rule</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Scheduled</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Status</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Sent At</th>
+                  <th scope="col" className="px-4 py-3 text-slate-400 font-medium">Failure Reason</th>
                 </tr>
               </thead>
               <tbody>
                 {followups.map((f) => {
                   const Icon = STATUS_ICONS[f.status] || Clock;
                   return (
-                    <tr key={f.id} className="border-b border-slate-800/50">
+                    <tr key={f.id} className="border-t border-white/5 hover:bg-white/[0.03]">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-slate-400" />
+                          <div className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
+                            <User className="w-3.5 h-3.5 text-slate-400" />
+                          </div>
                           <div>
                             <p className="text-white">{f.lead?.name || f.lead?.first_name || "Unknown"}</p>
-                            <p className="text-slate-400 text-xs">{f.lead?.email}</p>
+                            <p className="text-slate-500 text-xs">{f.lead?.email}</p>
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-slate-300">{f.campaign?.name || "N/A"}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <Mail className="w-4 h-4 text-slate-400" />
+                          <Mail className="w-4 h-4 text-slate-500" />
                           <span className="text-slate-300 text-xs">{f.email_account?.email || "N/A"}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-white">Follow-up #{f.sequence}</td>
+                      <td className="px-4 py-3">
+                        <span className="text-xs font-medium text-white px-2 py-1 rounded-lg bg-white/[0.05] border border-white/10">
+                          Follow-up #{f.sequence}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-slate-300">{new Date(f.scheduled_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3">
-                        <span className={`flex items-center gap-1.5 ${STATUS_COLORS[f.status] || "text-slate-400"}`}>
-                          <Icon className={`w-3.5 h-3.5 ${f.status === "processing" ? "animate-spin" : ""}`} /> 
+                        <span className={`inline-flex items-center gap-1.5 text-xs ${STATUS_COLORS[f.status] || "text-slate-400"}`}>
+                          <Icon className={`w-3.5 h-3.5 ${f.status === "processing" ? "animate-spin" : ""}`} />
                           {STATUS_LABELS[f.status] || f.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-400 text-xs">
+                      <td className="px-4 py-3 text-slate-500 text-xs">
                         {f.sent_at ? new Date(f.sent_at).toLocaleString() : "-"}
                       </td>
-                      <td className="px-4 py-3 text-red-400 text-xs max-w-[200px] truncate">
+                      <td className="px-4 py-3 text-rose-300 text-xs max-w-[200px] truncate">
                         {f.failure_reason || "-"}
                       </td>
                     </tr>

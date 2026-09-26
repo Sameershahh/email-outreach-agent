@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Megaphone, Plus, Trash2, CheckCircle, AlertCircle, FileText, Upload, X, Play, Pause, Loader2, Pencil, Send } from "lucide-react";
 import { apiFetch, apiBase } from "@/lib/api";
+import { TableSkeleton } from "@/components/ui/Skeleton";
 
 interface Campaign {
   id: string;
@@ -498,7 +499,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
       )}
 
       {showForm && (
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4 space-y-4">
+        <div className="glass rounded-2xl p-4 space-y-4">
           <h4 className="text-sm font-medium text-slate-300">{editingCampaign ? "Edit Campaign" : "New Campaign"}</h4>
 
           {!editingCampaign && engagementType === null ? (
@@ -507,7 +508,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => setEngagementType("job")}
-                  className="flex flex-col items-center gap-2 p-4 bg-slate-900 border border-slate-700 rounded-xl hover:border-blue-500/50 hover:bg-blue-500/5 transition group"
+                  className="flex flex-col items-center gap-2 p-4 bg-white/[0.03] border border-white/10 rounded-xl hover:border-blue-500/50 hover:bg-blue-500/5 transition group"
                 >
                   <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center group-hover:bg-blue-500/20 transition">
                     <svg className="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -519,7 +520,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                 </button>
                 <button
                   onClick={() => setEngagementType("freelance")}
-                  className="flex flex-col items-center gap-2 p-4 bg-slate-900 border border-slate-700 rounded-xl hover:border-purple-500/50 hover:bg-purple-500/5 transition group"
+                  className="flex flex-col items-center gap-2 p-4 bg-white/[0.03] border border-white/10 rounded-xl hover:border-purple-500/50 hover:bg-purple-500/5 transition group"
                 >
                   <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center group-hover:bg-purple-500/20 transition">
                     <svg className="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -538,14 +539,14 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Campaign name"
-            className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
           />
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Description (optional)"
             rows={2}
-            className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+            className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40 resize-none"
           />
 
           <div className="grid grid-cols-2 gap-3">
@@ -557,14 +558,14 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                 onChange={(e) => setDailyLimit(parseInt(e.target.value) || 50)}
                 min={1}
                 max={500}
-                className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
               />
             </div>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Follow-ups</label>
               <button
                 onClick={() => setFollowupEnabled(!followupEnabled)}
-                className={`w-full px-3 py-2 rounded-lg text-sm font-medium transition ${followupEnabled ? "bg-blue-600/20 text-blue-400 border border-blue-500/30" : "bg-slate-900 text-slate-400 border border-slate-700"}`}
+                className={`w-full px-3 py-2 rounded-lg text-sm font-medium transition ${followupEnabled ? "bg-blue-600/20 text-blue-400 border border-blue-500/30" : "bg-white/[0.05] text-slate-400 border border-white/10"}`}
               >
                 {followupEnabled ? "Enabled" : "Disabled"}
               </button>
@@ -581,7 +582,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                   onChange={(e) => setFollowupDelayDays(parseInt(e.target.value) || 3)}
                   min={1}
                   max={30}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
                 />
               </div>
               <div>
@@ -592,7 +593,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                   onChange={(e) => setMaxFollowups(parseInt(e.target.value) || 2)}
                   min={0}
                   max={10}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
                 />
               </div>
             </div>
@@ -605,7 +606,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
               onChange={(e) => setCustomPrompt(e.target.value)}
               placeholder="E.g., Be concise, mention specific tech stack, use casual tone..."
               rows={3}
-              className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+              className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40 resize-none"
             />
           </div>
 
@@ -636,10 +637,10 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                     if (e.key === "," ) { e.preventDefault(); addRole(roleInput); }
                   }}
                   placeholder="Type a role and press Enter..."
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-xl text-white text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/40"
                 />
                 {roleInput && filteredSuggestions.length > 0 && (
-                  <div className="absolute z-10 w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg shadow-lg max-h-32 overflow-y-auto">
+                  <div className="absolute z-10 w-full mt-1 bg-[#0f1220] border border-white/10 rounded-xl shadow-xl shadow-black/40 max-h-32 overflow-y-auto">
                     {filteredSuggestions.slice(0, 6).map((s) => (
                       <button
                         key={s}
@@ -661,7 +662,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                   <button
                     key={jt}
                     onClick={() => toggleJobType(jt)}
-                    className={`px-2.5 py-1 rounded text-xs font-medium transition ${targetJobTypes.includes(jt) ? "bg-blue-500/20 text-blue-300 border border-blue-500/30" : "bg-slate-800 text-slate-400 border border-slate-700 hover:border-slate-500"}`}
+                    className={`px-2.5 py-1 rounded text-xs font-medium transition ${targetJobTypes.includes(jt) ? "bg-blue-500/20 text-blue-300 border border-blue-500/30" : "bg-white/[0.05] text-slate-400 border border-white/10 hover:border-white/25"}`}
                   >
                     {jt}
                   </button>
@@ -684,7 +685,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
             </div>
 
             {showUpload && (
-              <div className="mb-3 p-2 bg-slate-800 rounded-lg flex items-center gap-2">
+              <div className="mb-3 p-2 glass rounded-lg flex items-center gap-2">
                 <input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
@@ -718,7 +719,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
                     <button
                       key={asset.id}
                       onClick={() => toggleAsset(asset.id)}
-                      className={`flex items-center gap-2 p-2 rounded-lg text-left transition border ${isSelected ? "bg-blue-500/10 border-blue-500/30" : "bg-slate-800/50 border-slate-700/50 hover:border-slate-500"}`}
+                      className={`flex items-center gap-2 p-2 rounded-lg text-left transition border ${isSelected ? "bg-blue-500/10 border-blue-500/30" : "bg-white/[0.03] border-white/10 hover:border-white/25"}`}
                     >
                       <div className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center ${isSelected ? "bg-blue-500 border-blue-500" : "border-slate-600"}`}>
                         {isSelected && <CheckCircle className="w-3 h-3 text-white" />}
@@ -767,9 +768,9 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
         </div>
       )}
 
-      {loading ? (
-        <div className="text-center py-8 text-slate-400 text-sm">Loading...</div>
-      ) : campaigns.length === 0 ? (
+{loading ? (
+          <TableSkeleton rows={3} cols={3} />
+        ) : campaigns.length === 0 ? (
         <div className="text-center py-8 text-slate-500 text-sm">
           <Megaphone className="w-8 h-8 mx-auto mb-2 opacity-50" />
           No campaigns yet. Create one to start outreach.
@@ -784,7 +785,7 @@ export default function CampaignsTab({ accountId, onCampaignProcessed }: Props) 
             return (
               <div
                 key={campaign.id}
-                className="flex items-center justify-between p-3 bg-slate-800/50 border border-slate-700/50 rounded-lg"
+                className="flex items-center justify-between p-3 glass rounded-xl"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

@@ -9,7 +9,7 @@ import {
   FileText,
   Megaphone,
   Clock,
-  CheckCircle,
+  Mail,
   Pause,
   AlertCircle,
   RefreshCw,
@@ -19,6 +19,7 @@ import LeadsTab from "../LeadsTab";
 import AssetsTab from "../AssetsTab";
 import CampaignsTab from "../CampaignsTab";
 import LogsTab from "../LogsTab";
+import { Skeleton, TableSkeleton } from "@/components/ui/Skeleton";
 
 interface GmailAccount {
   id: string;
@@ -122,8 +123,15 @@ export default function AccountWorkspacePage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-slate-400 text-sm">Loading account...</div>
+      <div className="space-y-6">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-28 w-full" />
+        <div className="flex gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-10 w-28" />
+          ))}
+        </div>
+        <TableSkeleton rows={4} cols={4} />
       </div>
     );
   }
@@ -146,21 +154,31 @@ export default function AccountWorkspacePage() {
         Back to Email Accounts
       </Link>
 
-      <div className="bg-[#111827] border border-slate-800 rounded-xl p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-white">{account.email}</h1>
-            <div className="flex items-center gap-2 mt-2">
-              {account.status === "connected" ? (
-                <CheckCircle className="w-4 h-4 text-green-400" />
-              ) : account.status === "paused" ? (
-                <Pause className="w-4 h-4 text-yellow-400" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-400" />
-              )}
-              <span className="text-sm text-slate-300 capitalize">
-                {account.status}
-              </span>
+      <div className="glass rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-600/10 via-transparent to-violet-600/10 pointer-events-none" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600/25 to-violet-600/25 border border-white/10 items-center justify-center">
+              <Mail className="w-6 h-6 text-blue-300" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white">{account.email}</h1>
+              <div className="flex items-center gap-2 mt-2">
+                {account.status === "connected" ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-soft" />
+                    Connected
+                  </span>
+                ) : account.status === "paused" ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-amber-400">
+                    <Pause className="w-3 h-3" /> Paused
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-rose-400">
+                    <AlertCircle className="w-3 h-3" /> Error
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -171,20 +189,20 @@ export default function AccountWorkspacePage() {
                 <span>Resets in {resetCountdown}</span>
               </div>
               <div className="text-sm text-slate-400">
-                <span className={`font-semibold ${displaySentToday >= account.daily_limit ? "text-red-400" : "text-white"}`}>
+                <span className={`font-semibold ${displaySentToday >= account.daily_limit ? "text-rose-400" : "text-white"}`}>
                   {displaySentToday}
                 </span>{" "}
                 / {account.daily_limit} sent today
               </div>
             </div>
-            <div className="w-48 bg-slate-800 rounded-full h-2">
+            <div className="w-48 bg-white/[0.06] rounded-full h-2 overflow-hidden">
               <div
                 className={`h-2 rounded-full transition-all ${
                   usagePercent >= 90
-                    ? "bg-red-500"
+                    ? "bg-gradient-to-r from-rose-500 to-red-500"
                     : usagePercent >= 60
-                      ? "bg-yellow-500"
-                      : "bg-blue-500"
+                      ? "bg-gradient-to-r from-amber-500 to-orange-500"
+                      : "bg-gradient-to-r from-blue-500 to-violet-500"
                 }`}
                 style={{ width: `${usagePercent}%` }}
               />
@@ -193,7 +211,7 @@ export default function AccountWorkspacePage() {
         </div>
       </div>
 
-      <div className="border-b border-slate-800">
+      <div className="border-b border-white/5">
         <div className="flex gap-1 overflow-x-auto">
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -203,7 +221,7 @@ export default function AccountWorkspacePage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${
                   activeTab === tab.id
-                    ? "border-blue-500 text-white"
+                    ? "border-blue-400 text-white"
                     : "border-transparent text-slate-400 hover:text-slate-200"
                 }`}
               >
